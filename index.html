@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex,nofollow">
 <title>รายงานยอดขาย - V-pack</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f766e'/%3E%3Crect x='13' y='34' width='9' height='18' rx='2' fill='%23fff'/%3E%3Crect x='27.5' y='24' width='9' height='28' rx='2' fill='%23fff'/%3E%3Crect x='42' y='14' width='9' height='38' rx='2' fill='%23fde68a'/%3E%3C/svg%3E">
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 <style>
   :root{--navy:#1f3a5f;--navy2:#2c5282;--line:#d5dbe3;--soft:#f3f6fa;--txt:#1e2733;--mute:#6b7685;--ok:#1e7f4f;--warn:#b54708;--bar:#3b6ea8;--red:#b42318}
@@ -93,6 +94,10 @@
   .filter input.cust{width:240px;font-family:Tahoma;font-size:12px;padding:3px 4px;border:1px solid #b9c3cf;border-radius:3px}
   .filter input.ccode{width:150px}
   .filter .brk{flex-basis:100%;height:0}
+  .ypick{display:inline-flex;flex-wrap:wrap;gap:4px}
+  .ypick label{border:1px solid #b9c3cf;border-radius:12px;padding:2px 9px;cursor:pointer;background:#fff;user-select:none}
+  .ypick label.on{background:#1f3a5f;color:#fff;border-color:#1f3a5f}
+  .ypick input{display:none}
   /* เปรียบเทียบรายเดือน */
   #tblCmp td.n{min-width:78px}
   #tblCmp td.name{white-space:nowrap;max-width:230px;min-width:140px;overflow:hidden;text-overflow:ellipsis}
@@ -125,6 +130,45 @@
   #tip .sw{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px}
   @media screen and (max-width:720px){ .dgrid{grid-template-columns:1fr} .filter input.cust{width:100%} .tabs button{flex:1;padding:6px 4px;font-size:12px} }
   @media print{ .tabs{display:none!important} .dcard{break-inside:avoid} }
+
+  /* ---------- Dashboard ผู้บริหาร (สำหรับพิมพ์) ---------- */
+  .exec{display:none;width:1040px;margin:10px auto 0;background:#fff;font-family:var(--pf,Tahoma),Tahoma,sans-serif;color:#1e2733;font-size:12px;line-height:1.35}
+  body.exec-on.pv .exec{display:block;box-shadow:0 1px 3px rgba(0,0,0,.12);border-radius:6px;overflow:hidden}
+  body.exec-only.pv #report{display:none}
+  .ex-head{background:linear-gradient(120deg,#13294b 0%,#1f3a5f 60%,#2c5282 100%);color:#fff;padding:12px 18px;display:flex;justify-content:space-between;align-items:flex-end}
+  .ex-head .k{font-size:10px;letter-spacing:2px;opacity:.75}
+  .ex-head .t{font-size:20px;font-weight:bold;margin-top:2px}
+  .ex-head .c{font-size:12px;opacity:.85;margin-top:2px}
+  .ex-head .r{text-align:right;font-size:12px}
+  .ex-head .r b{font-size:14px;display:block}
+  .ex-body{padding:12px 16px 10px}
+  .ex-kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+  .ex-kpi{border:1px solid #e1e6ed;border-left:4px solid #2a78d6;border-radius:4px;padding:7px 10px;background:#f8fafc}
+  .ex-kpi .l{font-size:11px;color:#6b7685}
+  .ex-kpi .v{font-size:18px;font-weight:bold;color:#13294b;margin:1px 0;white-space:nowrap}
+  .ex-kpi .s{font-size:11px;color:#6b7685;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .chip{display:inline-block;padding:0 6px;border-radius:9px;font-size:11px;font-weight:bold}
+  .chip.up{background:#e3f4ea;color:#1e7f4f!important}.chip.down{background:#fde8e6;color:#b42318!important}.chip.na{background:#eef1f5;color:#6b7685}
+  .ex-row{display:grid;gap:10px;margin-top:10px}
+  .ex-row.r1{grid-template-columns:2fr 1fr}.ex-row.r2{grid-template-columns:1fr 1fr}.ex-row.r3{grid-template-columns:1fr 1fr 1fr}
+  .ex-card{border:1px solid #e1e6ed;border-radius:4px;padding:8px 10px;min-width:0;break-inside:avoid}
+  .ex-card h5{margin:0 0 4px;font-size:12.5px;color:#13294b;display:flex;justify-content:space-between;align-items:baseline}
+  .ex-card h5 span{font-weight:normal;font-size:10.5px;color:#6b7685}
+  .ex-card svg{width:100%;height:auto;display:block}
+  .ex-ins{margin:0;padding-left:16px}
+  .ex-ins li{margin:0 0 5px}
+  .ex-ins b{color:#13294b}
+  .mv{display:grid;grid-template-columns:1fr auto auto;gap:2px 8px;font-size:11.5px;align-items:center}
+  .mv .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mv .vv{text-align:right;font-variant-numeric:tabular-nums}
+  .ex-foot{display:flex;justify-content:space-between;color:#8a95a5;font-size:10px;padding:6px 16px 8px;border-top:1px solid #eef1f5}
+  @media print{
+    body.exec-on .exec{display:block;margin:0;border:0}
+    body.exec-first .exec{break-after:page}
+    body.exec-last .exec{break-before:page}
+    body.exec-only #report{display:none!important}
+    .ex-head,.ex-kpi,.chip,.ex-card,.hb .hbar,.hb .hbar i{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  }
 
   /* แถบตั้งค่าการพิมพ์ */
   .printbar{margin-top:10px;background:#fffbea;border:1px solid #f0d68a;border-radius:6px;padding:8px 12px;display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:12px}
@@ -224,6 +268,13 @@
         <option value="A4 landscape">A4 แนวนอน</option>
         <option value="A4 portrait">A4 แนวตั้ง</option>
       </select>
+      <span class="lbl">Dashboard ผู้บริหาร</span>
+      <select id="pExec" onchange="applyPrint()">
+        <option value="none">ไม่แนบ</option>
+        <option value="first">แนบไว้หน้าแรก</option>
+        <option value="last">แนบไว้หน้าสุดท้าย</option>
+        <option value="only">พิมพ์เฉพาะ Dashboard</option>
+      </select>
       <span class="hint" id="pHint"></span>
       <span class="sp"></span>
       <button class="btn green" onclick="window.print()">🖨 สั่งพิมพ์</button>
@@ -258,9 +309,10 @@
         <span class="lbl">ย้อนหลัง</span>
         <select id="cmpN" onchange="render()"><option value="3">3 เดือน</option><option value="6">6 เดือน</option><option value="12" selected>12 เดือน</option><option value="24">24 เดือน</option></select>
       </div>
-      <div class="grp fYear hidden"><span class="lbl">ถึงปี</span><select id="yEnd" onchange="render()"></select>
-        <span class="lbl">ย้อนหลัง</span>
-        <select id="yN" onchange="render()"><option value="3">3 ปี</option><option value="5" selected>5 ปี</option><option value="10">10 ปี</option><option value="99">ทั้งหมด</option></select>
+      <div class="grp fYear hidden"><span class="yEndW"><span class="lbl">ถึงปี</span><select id="yEnd" onchange="render()"></select></span>
+        <span class="lbl">จำนวนปี</span>
+        <select id="yN" onchange="onYN()"><option value="pick">เลือกปีเอง</option><option value="3">3 ปี</option><option value="5" selected>5 ปี</option><option value="10">10 ปี</option><option value="99">ทั้งหมด</option></select>
+        <span id="yPick" class="ypick hidden"></span>
         <span class="lbl">ช่วงในแต่ละปี</span>
         <select id="yMode" onchange="render()"><option value="full">ทั้งปี (ม.ค.–ธ.ค.)</option><option value="ytd" id="optYtd">ม.ค. ถึงวันเดียวกัน</option></select>
       </div>
@@ -294,6 +346,7 @@
       </div>
     </div>
 
+    <div class="exec" id="execPaper"></div>
     <div class="paper" id="report">
       <div class="rhead">
         <div>
@@ -419,6 +472,7 @@ function setupFilter(){
   if (!$('d1').value){ $('d1').value = isoToBE(months[0]+'-01'); $('d2').value = isoToBE(DATA.maxD); }
   const keepE = $('cmpEnd').value; $('cmpEnd').innerHTML = opt; $('cmpEnd').value = months.includes(keepE) ? keepE : months[0];
   const keepY = $('yEnd').value; $('yEnd').innerHTML = years.map(y=>`<option value="${y}">ปี ${+y+543}</option>`).join(''); $('yEnd').value = years.includes(keepY) ? keepY : years[0];
+  setupYearPick(years);
   $('optYtd').textContent = `ม.ค. ถึง ${isoToBE(DATA.maxD).slice(0,5)} ของทุกปี (ช่วงเดียวกัน)`;
   setupCustList();
   onMode(true);
@@ -473,6 +527,21 @@ function setTab(t){
 }
 
 function onUnit(){ setTab('cmp'); }
+function onYN(){
+  const pick = $('yN').value==='pick';
+  $('yPick').classList.toggle('hidden', !pick);
+  document.querySelector('.yEndW').classList.toggle('hidden', pick);
+  render();
+}
+function setupYearPick(years){
+  const prev = new Set([...document.querySelectorAll('#yPick input:checked')].map(x=>x.value));
+  const def = years.slice(0,2);                       // ค่าเริ่มต้น: ปีปัจจุบัน + ปีก่อน
+  $('yPick').innerHTML = years.slice().sort().map(y=>{
+    const on = prev.size ? prev.has(y) : def.includes(y);
+    return `<label class="${on?'on':''}"><input type="checkbox" value="${y}" ${on?'checked':''}>${+y+543}</label>`;
+  }).join('');
+  $('yPick').querySelectorAll('input').forEach(i=>i.addEventListener('change', ()=>{ i.parentNode.classList.toggle('on', i.checked); render(); }));
+}
 
 // ---------- ตัวกรองลูกค้า ----------
 function setupCustList(){
@@ -578,9 +647,8 @@ function render(){
   $('rCo').textContent = DATA.company || 'บริษัท วี แพค การพิมพ์และบรรจุภัณฑ์ จำกัด';
   $('check').textContent = `ข้อมูลในฐานข้อมูล: ${isoToBE(DATA.minD)} ถึง ${isoToBE(DATA.maxD)} · ${DATA.docs.length.toLocaleString()} เอกสาร`;
   $('printedAt').textContent = 'พิมพ์เมื่อ ' + nowBE();
-  if (TAB==='cmp') return renderCompare();
-  if (TAB==='dash') return renderDash();
-  renderSummary();
+  if (TAB==='cmp') renderCompare(); else if (TAB==='dash') renderDash(); else renderSummary();
+  if (document.body.classList.contains('pv') && $('pExec').value!=='none') renderExec();
 }
 function renderSummary(){
   VIEW = buildView();
@@ -641,16 +709,20 @@ function buildCompare(){
   const unit = $('cmpUnit').value;
   let B, from, to, period, title, keyOf, partialLast, n;
   if (unit==='year'){
-    const yE = +$('yEnd').value, yMin = +DATA.minD.slice(0,4), yN = +$('yN').value;
-    const ys = []; for (let y=Math.max(yMin, yE-yN+1); y<=yE; y++) ys.push(y);
+    const yE = +$('yEnd').value, yMin = +DATA.minD.slice(0,4), yNv = $('yN').value;
+    let ys = [];
+    if (yNv==='pick') ys = [...document.querySelectorAll('#yPick input:checked')].map(x=>+x.value).sort((a,b)=>a-b);
+    else { const yN = +yNv; for (let y=Math.max(yMin, yE-yN+1); y<=yE; y++) ys.push(y); }
+    if (!ys.length) ys = [yE];
     const ytd = $('yMode').value==='ytd', md = DATA.maxD.slice(5);       // เช่น 11-16
+    const yLast = ys[ys.length-1];
     B = ys.map(y=>({key:String(y), short:`${y+543}`, full:`ปี ${y+543}`}));
-    from = `${ys[0]}-01-01`; to = `${yE}-12-31`;
+    from = `${ys[0]}-01-01`; to = `${yLast}-12-31`;
     keyOf = d => (ytd && d.d.slice(5) > md) ? null : d.d.slice(0,4);
-    partialLast = !ytd && DATA.maxD < to && DATA.maxD >= `${yE}-01-01`;
+    partialLast = !ytd && DATA.maxD < to && DATA.maxD >= `${yLast}-01-01`;
     n = ys.length;
     title = `รายงานเปรียบเทียบยอดขายรายปี ตาม${gb==='cust'?'ลูกค้า':'พนักงานขาย'} (${n} ปี)`;
-    period = `ปี ${ys[0]+543} – ${yE+543}${ytd?` · เฉพาะช่วง 01/01 ถึง ${isoToBE(DATA.maxD).slice(0,5)} ของทุกปี`:' · ทั้งปี'}${cust.label?' · '+cust.label:''}`;
+    period = `ปี ${ys.map(y=>y+543).join(', ')}${ytd?` · เฉพาะช่วง 01/01 ถึง ${isoToBE(DATA.maxD).slice(0,5)} ของทุกปี`:' · ทั้งปี'}${cust.label?' · '+cust.label:''}`;
   } else {
     const end = $('cmpEnd').value; n = +$('cmpN').value;
     const months = monthsBack(end,n);
@@ -1093,6 +1165,117 @@ function finishDate(el){
   el.addEventListener('focus', ()=>el.select());
 });
 
+// ================= Dashboard ผู้บริหาร (แนบตอนพิมพ์) =================
+function setExecMode(ex){
+  const b = document.body;
+  b.classList.toggle('exec-on', ex!=='none'); b.classList.toggle('exec-first', ex==='first' || ex==='only');
+  b.classList.toggle('exec-last', ex==='last'); b.classList.toggle('exec-only', ex==='only');
+  const ep = $('execPaper'), rp = $('report');
+  if (ex==='last') rp.after(ep); else rp.before(ep);
+  if (DATA && DATA.docs && DATA.docs.length && ex!=='none' && b.classList.contains('pv')) renderExec();
+}
+function yearlyData(CD){
+  const md = DATA.maxD.slice(5), curY = +DATA.maxD.slice(0,4), y0 = +DATA.minD.slice(0,4);
+  const Y = {years:[], full:[], ytd:[], curY, partial: md < '12-31'};
+  for (let yy=y0; yy<=curY; yy++){ Y.years.push(yy); Y.full.push(0); Y.ytd.push(0); }
+  CD.forEach(d=>{ const i = +d.d.slice(0,4)-y0; Y.full[i]+=d.amt; if (d.d.slice(5)<=md) Y.ytd[i]+=d.amt; });
+  Y.full = Y.full.map(r2); Y.ytd = Y.ytd.map(r2); return Y;
+}
+// ช่วงของ Dashboard = ช่วงของรายงานที่กำลังพิมพ์
+function execRange(){
+  if (VIEW && !VIEW.error && VIEW.kind==='sum') return {from:VIEW.R.from, to:VIEW.R.to};
+  if (VIEW && (VIEW.kind==='cmp' || VIEW.kind==='dash')) return {from:VIEW.from, to:VIEW.to};
+  return {from:DATA.maxD.slice(0,7)+'-01', to:DATA.maxD};
+}
+function buildExec(){
+  const {from, to} = execRange(), cust = getCust(), CD = applyCust(DATA.docs), firstD = DATA.minD;
+  const effTo = to > DATA.maxD ? DATA.maxD : to;
+  const pf = shiftYear(from,-1), pt = shiftYear(effTo,-1), hasPrev = pf >= firstD.slice(0,7)+'-01';
+  const cur = CD.filter(d=>d.d>=from && d.d<=effTo), prv = hasPrev ? CD.filter(d=>d.d>=pf && d.d<=pt) : [];
+  const sum = a => r2(a.reduce((s,d)=>s+d.amt,0));
+  const net = sum(cur), netP = hasPrev ? sum(prv) : null;
+  const bills = cur.filter(d=>d.sale).length, billsP = hasPrev ? prv.filter(d=>d.sale).length : null;
+  const custSet = new Set(cur.map(d=>d.code)), custSetP = new Set(prv.map(d=>d.code));
+  // YTD ปีของวันสิ้นสุด
+  const yS = effTo.slice(0,4)+'-01-01', ytd = sum(CD.filter(d=>d.d>=yS && d.d<=effTo));
+  const ytdP = (shiftYear(yS,-1) >= firstD.slice(0,4)+'-01-01') ? sum(CD.filter(d=>d.d>=shiftYear(yS,-1) && d.d<=shiftYear(effTo,-1))) : null;
+  // ลูกค้า งวดนี้ vs ปีก่อน
+  const m = new Map();
+  cur.forEach(d=>{ const g=m.get(d.code)||{key:d.code,name:d.name,net:0,prev:0}; g.net+=d.amt; g.name=d.name; m.set(d.code,g); });
+  prv.forEach(d=>{ const g=m.get(d.code)||{key:d.code,name:d.name,net:0,prev:0}; g.prev+=d.amt; m.set(d.code,g); });
+  const cl = [...m.values()].map(g=>({...g, net:r2(g.net), prev:r2(g.prev), diff:r2(g.net-g.prev)}));
+  const custs = cl.filter(c=>Math.abs(c.net)>0.005).sort((a,b)=>b.net-a.net);
+  const ups = hasPrev ? cl.filter(c=>c.diff>0.005).sort((a,b)=>b.diff-a.diff).slice(0,5) : [];
+  const downs = hasPrev ? cl.filter(c=>c.diff<-0.005).sort((a,b)=>a.diff-b.diff).slice(0,5) : [];
+  const newC = hasPrev ? cl.filter(c=>c.net>0.005 && Math.abs(c.prev)<0.005) : [];
+  const lostC = hasPrev ? cl.filter(c=>Math.abs(c.net)<0.005 && c.prev>0.005) : [];
+  const em = new Map(); cur.forEach(d=>{ const k=d.emp||'-'; const g=em.get(k)||{key:k,name:d.empn||'-',net:0}; g.net+=d.amt; em.set(k,g); });
+  const emps = [...em.values()].map(g=>({...g,net:r2(g.net)})).sort((a,b)=>b.net-a.net);
+  // 12 เดือนล่าสุดถึงเดือนของวันสิ้นสุด
+  const endM = effTo.slice(0,7), months = monthsBack(endM,12), byM = {};
+  CD.forEach(d=>{ const k=d.d.slice(0,7); byM[k]=(byM[k]||0)+d.amt; });
+  const mCur = months.map(k=>r2(byM[k]||0)), mPrev = months.map(k=>{ const p=ymAdd(k,-12); return p<firstD.slice(0,7)?null:r2(byM[p]||0); });
+  return {from, to, effTo, cust, net, netP, bills, billsP, nCust:custSet.size, nCustP: hasPrev?custSetP.size:null, ytd, ytdP,
+          custs, ups, downs, newC, lostC, emps, months, mCur, mPrev, yearly: yearlyData(CD), hasPrev, pf, pt};
+}
+function chipH(c,p){ if (p===null || p===undefined || !p) return '<span class="chip na">ไม่มีข้อมูลเทียบ</span>'; const x=(c-p)/Math.abs(p)*100; return `<span class="chip ${x>=0?'up':'down'}">${x>=0?'▲':'▼'} ${Math.abs(x).toFixed(1)}%</span>`; }
+function renderExec(){
+  if (!DATA || !DATA.docs || !DATA.docs.length) return;
+  const E = buildExec(), cut = isoToBE(E.effTo);
+  const pctOf = (a,b)=> b ? (a/b*100).toFixed(1)+'%' : '-';
+  const top3 = E.custs.slice(0,3), top3p = r2(top3.reduce((s,c)=>s+c.net,0));
+  const bestI = E.mCur.indexOf(Math.max(...E.mCur));
+  const ins = [];
+  ins.push(`ยอดขายงวดนี้ <b>${fmt0(E.net)}</b> บาท` + (E.netP ? ` ${E.net>=E.netP?'<b class="up">สูงขึ้น':'<b class="down">ลดลง'} ${Math.abs((E.net-E.netP)/Math.abs(E.netP)*100).toFixed(1)}%</b> จากช่วงเดียวกันปีก่อน (${fmt0(E.netP)})` : ''));
+  if (E.ytdP) ins.push(`ยอดสะสมตั้งแต่ต้นปี ${+E.effTo.slice(0,4)+543} <b>${fmt0(E.ytd)}</b> บาท ${E.ytd>=E.ytdP?'<b class="up">เพิ่มขึ้น':'<b class="down">ลดลง'} ${Math.abs((E.ytd-E.ytdP)/Math.abs(E.ytdP)*100).toFixed(1)}%</b> เทียบปีก่อน`);
+  if (top3.length) ins.push(`ลูกค้า ${top3.length} อันดับแรกคิดเป็น <b>${pctOf(top3p,E.net)}</b> ของยอดขาย นำโดย <b>${esc(shortName(top3[0].name))}</b> (${pctOf(top3[0].net,E.net)})`);
+  if (E.hasPrev) ins.push(`ลูกค้าใหม่ (ไม่มียอดช่วงเดียวกันปีก่อน) <b>${E.newC.length} ราย</b> ยอด ${fmt0(r2(E.newC.reduce((s,c)=>s+c.net,0)))} · ลูกค้าที่ไม่มียอดในงวดนี้ <b>${E.lostC.length} ราย</b>`);
+  if (E.ups.length) ins.push(`เติบโตมากที่สุด: <b>${esc(shortName(E.ups[0].name))}</b> <span class="up">+${fmtI(E.ups[0].diff)}</span>` + (E.downs.length?` · ลดลงมากที่สุด: <b>${esc(shortName(E.downs[0].name))}</b> <span class="down">${fmtI(E.downs[0].diff)}</span>`:''));
+  if (E.mCur[bestI]>0) ins.push(`เดือนที่ยอดสูงสุดในรอบ 12 เดือน: <b>${ymLabelF(E.months[bestI])}</b> (${fmt0(E.mCur[bestI])})`);
+  const mv = (list, up) => list.length ? `<div class="mv">${list.map(c=>`<div class="nm" title="${esc(c.name)}">${esc(shortName(c.name))}</div><div class="vv">${fmtI(c.net)}</div><div class="vv ${up?'up':'down'}">${up?'+':''}${fmtI(c.diff)}${c.prev?` <small>(${up?'+':''}${((c.diff)/Math.abs(c.prev)*100).toFixed(0)}%)</small>`:' <small>(ใหม่)</small>'}</div>`).join('')}</div>` : '<div class="muted">ไม่มีข้อมูล</div>';
+  const period = `${isoToBE(E.from)} – ${isoToBE(E.to)}`;
+  $('execPaper').innerHTML = `
+    <div class="ex-head">
+      <div><div class="k">EXECUTIVE SUMMARY · SALES</div><div class="t">สรุปยอดขายสำหรับผู้บริหาร</div><div class="c">${esc(DATA.company || 'บริษัท วี แพค การพิมพ์และบรรจุภัณฑ์ จำกัด')}</div></div>
+      <div class="r"><b>งวด ${period}</b>${E.cust.label?esc(E.cust.label)+'<br>':''}ข้อมูล ณ ${isoToBE(DATA.maxD)} · ยอดก่อน VAT</div>
+    </div>
+    <div class="ex-body">
+      <div class="ex-kpis">
+        <div class="ex-kpi"><div class="l">ยอดขายสุทธิงวดนี้</div><div class="v">${fmtI(E.net)}</div><div class="s">${chipH(E.net,E.netP)} ปีก่อน ${E.netP===null?'-':fmtI(E.netP)}</div></div>
+        <div class="ex-kpi" style="border-left-color:#0f766e"><div class="l">ยอดสะสมต้นปี ${+E.effTo.slice(0,4)+543} (ถึง ${cut.slice(0,5)})</div><div class="v">${fmtI(E.ytd)}</div><div class="s">${chipH(E.ytd,E.ytdP)} ปีก่อน ${E.ytdP===null?'-':fmtI(E.ytdP)}</div></div>
+        <div class="ex-kpi" style="border-left-color:#7c3aed"><div class="l">จำนวนลูกค้าที่มียอด</div><div class="v">${E.nCust.toLocaleString()} ราย</div><div class="s">${chipH(E.nCust,E.nCustP)} ปีก่อน ${E.nCustP===null?'-':E.nCustP+' ราย'}</div></div>
+        <div class="ex-kpi" style="border-left-color:#c2410c"><div class="l">จำนวนบิล</div><div class="v">${E.bills.toLocaleString()} บิล</div><div class="s">${chipH(E.bills,E.billsP)} ปีก่อน ${E.billsP===null?'-':E.billsP+' บิล'}</div></div>
+        <div class="ex-kpi" style="border-left-color:#64748b"><div class="l">ยอดเฉลี่ยต่อบิล</div><div class="v">${E.bills?fmtI(E.net/E.bills):'-'}</div><div class="s">${E.billsP&&E.netP!==null?chipH(E.net/E.bills||0,E.netP/E.billsP)+' ปีก่อน '+fmtI(E.netP/E.billsP):'&nbsp;'}</div></div>
+      </div>
+      <div class="ex-row r1">
+        <div class="ex-card"><h5>ยอดขายรายเดือน 12 เดือนล่าสุด <span><i style="display:inline-block;width:10px;height:7px;background:#2a78d6;border-radius:2px"></i> ยอดขาย &nbsp; <i style="display:inline-block;width:12px;border-top:2px dashed #8a95a5;vertical-align:middle"></i> ปีก่อน</span></h5><div id="exM"></div></div>
+        <div class="ex-card"><h5>ประเด็นสำคัญ</h5><ul class="ex-ins">${ins.map(x=>`<li>${x}</li>`).join('')}</ul></div>
+      </div>
+      <div class="ex-row r2">
+        <div class="ex-card"><h5>ยอดขายรายปี <span><i style="display:inline-block;width:10px;height:7px;background:#2a78d6;border-radius:2px"></i> ทั้งปี &nbsp; <i style="display:inline-block;width:12px;border-top:2px dashed #8a95a5;vertical-align:middle"></i> ม.ค.–${cut.slice(0,5)}</span></h5><div id="exY"></div></div>
+        <div class="ex-card"><h5>ลูกค้ายอดสูงสุด 10 อันดับ <span>งวดนี้ · % ของยอดขาย</span></h5>${hbars(E.custs, E.net, 10)}</div>
+      </div>
+      <div class="ex-row r3">
+        <div class="ex-card"><h5>ลูกค้ายอดเพิ่มขึ้นมากที่สุด <span>เทียบช่วงเดียวกันปีก่อน</span></h5>${E.hasPrev?mv(E.ups,true):'<div class="muted">ไม่มีข้อมูลปีก่อน</div>'}</div>
+        <div class="ex-card"><h5>ลูกค้ายอดลดลงมากที่สุด <span>เทียบช่วงเดียวกันปีก่อน</span></h5>${E.hasPrev?mv(E.downs,false):'<div class="muted">ไม่มีข้อมูลปีก่อน</div>'}</div>
+        <div class="ex-card"><h5>ยอดขายตามพนักงานขาย <span>งวดนี้</span></h5>${hbars(E.emps, E.net, 6)}</div>
+      </div>
+    </div>
+    <div class="ex-foot"><span>ยอดขายสุทธิก่อน VAT รวมใบลด/เพิ่มหนี้ ไม่รวมใบที่ยกเลิก${E.hasPrev?` · ช่วงเทียบปีก่อน ${isoToBE(E.pf)} – ${isoToBE(E.pt)}`:''}</span><span>พิมพ์เมื่อ ${nowBE()} · V-pack</span></div>`;
+  barChart($('exM'), E.months.map(ymShort), E.mCur, E.mPrev, ()=>'', 190);
+  const Y = E.yearly;
+  barChart($('exY'), Y.years.map(y=>String(y+543)+(y===Y.curY&&Y.partial?'*':'')), Y.full, Y.ytd, ()=>'', 170);
+}
+// ย่อ Dashboard ให้พอดี 1 หน้ากระดาษ
+function fitExec(){
+  const ep = $('execPaper'); ep.style.zoom = ''; ep.style.display = 'block';
+  const port = $('pPage').value.includes('portrait');
+  const pw = (port?190:277)*96/25.4, ph = (port?277:190)*96/25.4 - 4;
+  const z = Math.min(1, pw/ep.scrollWidth, ph/ep.scrollHeight);
+  ep.style.display = '';
+  if (z < 1) ep.style.zoom = z.toFixed(3);
+}
+
 // ---------- ตั้งค่าการพิมพ์ (ฟอนต์ / ขนาด / กระดาษ) ----------
 const PRINT_KEY = 'vpack_sales_print';
 const FONT_CSS = {
@@ -1104,9 +1287,9 @@ const FONT_CSS = {
 };
 const SMALL_FONTS = ['TH Sarabun New','Angsana New','Cordia New','Browallia New'];   // ฟอนต์ที่ตัวเล็กกว่าปกติ
 function loadPrintSettings(){
-  let st = {font:'Tahoma', size:'10', page:'A4 landscape'};
+  let st = {font:'Tahoma', size:'10', page:'A4 landscape', exec:'none'};
   try { Object.assign(st, JSON.parse(lsGet(PRINT_KEY)||'{}')); } catch(e){}
-  $('pFont').value = st.font; $('pSize').value = st.size; $('pPage').value = st.page;
+  $('pFont').value = st.font; $('pSize').value = st.size; $('pPage').value = st.page; $('pExec').value = st.exec || 'none';
   applyPrint(true);
 }
 function onFont(){
@@ -1116,10 +1299,10 @@ function onFont(){
   applyPrint();
 }
 function applyPrint(silent){
-  const f = $('pFont').value, sz = $('pSize').value, pg = $('pPage').value;
+  const f = $('pFont').value, sz = $('pSize').value, pg = $('pPage').value, ex = $('pExec').value;
   const paper = $('report');
-  paper.style.setProperty('--pf', FONT_CSS[f] || f);
-  paper.style.setProperty('--ps', sz + 'pt');
+  [paper, $('execPaper')].forEach(el=>{ el.style.setProperty('--pf', FONT_CSS[f] || f); el.style.setProperty('--ps', sz + 'pt'); });
+  setExecMode(ex);
   $('pageStyle').textContent = `@page{size:${pg};margin:10mm}`;
   if (f==='Sarabun' && !$('gfSarabun')){
     const l = document.createElement('link'); l.id='gfSarabun'; l.rel='stylesheet';
@@ -1127,13 +1310,15 @@ function applyPrint(silent){
   }
   $('pHint').textContent = SMALL_FONTS.includes(f) ? 'ฟอนต์นี้ต้องมีในเครื่อง และตัวเล็กกว่าปกติ แนะนำ 14–16 pt'
                          : f==='Sarabun' ? 'โหลดจากอินเทอร์เน็ต' : '';
-  if (!silent) lsSet(PRINT_KEY, JSON.stringify({font:f, size:sz, page:pg}));
+  if (!silent) lsSet(PRINT_KEY, JSON.stringify({font:f, size:sz, page:pg, exec:ex}));
 }
 function togglePrint(show){
   const bar = $('printbar');
   const on = show===undefined ? bar.classList.contains('hidden') : show;
   bar.classList.toggle('hidden', !on);
   $('report').classList.toggle('pp', on);     // ดูตัวอย่างบนจอ
+  document.body.classList.toggle('pv', on);
+  if (on && $('pExec').value!=='none') renderExec();
 }
 // ตอนพิมพ์: ถ้าตารางกว้างกว่ากระดาษ ย่อทั้งหน้าให้พอดี (ไม่ให้คอลัมน์ขวาโดนตัด)
 function fitToPage(){
@@ -1143,8 +1328,8 @@ function fitToPage(){
   const w = Math.max(paper.scrollWidth, sec ? sec.scrollWidth + 34 : 0);
   if (w > pagePx) paper.style.zoom = (pagePx / w).toFixed(3);
 }
-window.addEventListener('beforeprint', ()=>{ $('report').classList.add('pp'); fitToPage(); });
-window.addEventListener('afterprint', ()=>{ $('report').style.zoom=''; if ($('printbar').classList.contains('hidden')) $('report').classList.remove('pp'); });
+window.addEventListener('beforeprint', ()=>{ $('report').classList.add('pp'); if ($('pExec').value!=='none'){ renderExec(); fitExec(); } fitToPage(); });
+window.addEventListener('afterprint', ()=>{ $('report').style.zoom=''; $('execPaper').style.zoom=''; if ($('printbar').classList.contains('hidden')) $('report').classList.remove('pp'); });
 loadPrintSettings();
 
 // ---------- start ----------
