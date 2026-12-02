@@ -99,6 +99,7 @@
   .ypick label.on{background:#1f3a5f;color:#fff;border-color:#1f3a5f}
   .ypick input{display:none}
   /* เปรียบเทียบรายเดือน */
+  #chYCmp svg{width:100%;height:auto;display:block}
   #tblCmp td.n{min-width:78px}
   #tblCmp td.name{white-space:nowrap;max-width:230px;min-width:140px;overflow:hidden;text-overflow:ellipsis}
   #tblCmp th.mo{min-width:78px}
@@ -128,7 +129,7 @@
   .mtab td,.mtab th{padding:2px 6px}
   #tip{position:fixed;z-index:60;background:#1e2733;color:#fff;font-size:12px;padding:6px 8px;border-radius:4px;pointer-events:none;line-height:1.5;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.2)}
   #tip .sw{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px}
-  @media screen and (max-width:720px){ .dgrid{grid-template-columns:1fr} .filter input.cust{width:100%} .tabs button{flex:1;padding:6px 4px;font-size:12px} }
+  @media screen and (max-width:720px){ .ycmp{grid-template-columns:1fr!important} .dgrid{grid-template-columns:1fr} .filter input.cust{width:100%} .tabs button{flex:1;padding:6px 4px;font-size:12px} }
   @media print{ .tabs{display:none!important} .dcard{break-inside:avoid} }
 
   /* ---------- Dashboard ผู้บริหาร (สำหรับพิมพ์) ---------- */
@@ -331,6 +332,9 @@
         <span class="lbl">ช่วงในแต่ละปี</span>
         <select id="yMode" onchange="render()"><option value="full">ทั้งปี (ม.ค.–ธ.ค.)</option><option value="ytd" id="optYtd">ม.ค. ถึงวันเดียวกัน</option></select>
       </div>
+      <div class="grp fDash hidden"><span class="lbl">เทียบปี</span><span id="dPick" class="ypick"></span>
+        <select id="dYMode" onchange="render()"><option value="full">ทั้งปี</option><option value="ytd" id="optDYtd">ม.ค. ถึงวันเดียวกัน</option></select>
+      </div>
       <div class="sep fGrp"></div>
       <div class="grp fGrp"><span class="lbl">แสดงตาม</span>
         <select id="groupBy" onchange="$('sortSel').value = this.value==='month' ? 'key' : 'net'; render()">
@@ -487,7 +491,8 @@ function setupFilter(){
   if (!$('d1').value){ $('d1').value = isoToBE(months[0]+'-01'); $('d2').value = isoToBE(DATA.maxD); }
   const keepE = $('cmpEnd').value; $('cmpEnd').innerHTML = opt; $('cmpEnd').value = months.includes(keepE) ? keepE : months[0];
   const keepY = $('yEnd').value; $('yEnd').innerHTML = years.map(y=>`<option value="${y}">ปี ${+y+543}</option>`).join(''); $('yEnd').value = years.includes(keepY) ? keepY : years[0];
-  setupYearPick(years);
+  setupYearPick(years); setupYearPick(years, 'dPick');
+  $('optDYtd').textContent = `ม.ค. ถึง ${isoToBE(DATA.maxD).slice(0,5)}`;
   $('optYtd').textContent = `ม.ค. ถึง ${isoToBE(DATA.maxD).slice(0,5)} ของทุกปี (ช่วงเดียวกัน)`;
   setupCustList();
   onMode(true);
@@ -535,6 +540,7 @@ function setTab(t){
   const yr = t==='cmp' && $('cmpUnit').value==='year';
   document.querySelectorAll('.fCmp').forEach(e=>e.classList.toggle('hidden', t==='sum' || yr));
   document.querySelectorAll('.fYear').forEach(e=>e.classList.toggle('hidden', !yr));
+  document.querySelectorAll('.fDash').forEach(e=>e.classList.toggle('hidden', t!=='dash'));
   document.querySelectorAll('.fGrp').forEach(e=>e.classList.toggle('hidden', t==='dash'));
   $('optGbMonth').disabled = (t==='cmp');
   if (t==='cmp' && $('groupBy').value==='month'){ $('groupBy').value='cust'; $('sortSel').value='net'; }
@@ -548,14 +554,15 @@ function onYN(){
   document.querySelector('.yEndW').classList.toggle('hidden', pick);
   render();
 }
-function setupYearPick(years){
-  const prev = new Set([...document.querySelectorAll('#yPick input:checked')].map(x=>x.value));
+function setupYearPick(years, id='yPick'){
+  const box = $(id);
+  const prev = new Set([...box.querySelectorAll('input:checked')].map(x=>x.value));
   const def = years.slice(0,2);                       // ค่าเริ่มต้น: ปีปัจจุบัน + ปีก่อน
-  $('yPick').innerHTML = years.slice().sort().map(y=>{
+  box.innerHTML = years.slice().sort().map(y=>{
     const on = prev.size ? prev.has(y) : def.includes(y);
     return `<label class="${on?'on':''}"><input type="checkbox" value="${y}" ${on?'checked':''}>${+y+543}</label>`;
   }).join('');
-  $('yPick').querySelectorAll('input').forEach(i=>i.addEventListener('change', ()=>{ i.parentNode.classList.toggle('on', i.checked); render(); }));
+  box.querySelectorAll('input').forEach(i=>i.addEventListener('change', ()=>{ i.parentNode.classList.toggle('on', i.checked); render(); }));
 }
 
 // ---------- ตัวกรองลูกค้า ----------
@@ -913,6 +920,7 @@ function renderDash(){
       <details class="noprint"><summary style="cursor:pointer;font-size:12px;color:var(--mute)">ดูเป็นตาราง</summary>
         <table class="mtab"><thead><tr><th>เดือน</th><th>ยอดขาย</th><th>ปีก่อน</th><th>เทียบปีก่อน</th></tr></thead><tbody>${rowsM}</tbody></table></details>
     </div>
+    ${yearCmpCard()}
     <div class="dcard full"><h4>ยอดขายรายปี <span class="sub">(ทุกปีในฐานข้อมูล · ชี้ที่แท่งเพื่อดูตัวเลข)</span></h4>
       <div class="legend"><span><i style="background:#2a78d6"></i>ยอดขายทั้งปี</span><span><i class="ln" style="background:#8a95a5"></i>ม.ค.–${isoToBE(DATA.maxD).slice(0,5)} ของแต่ละปี (เทียบช่วงเดียวกัน)</span>${v.yearly.partial?`<span>* ปี ${v.yearly.curY+543} ข้อมูลถึง ${isoToBE(DATA.maxD)}</span>`:''}</div>
       <div id="chYearly"></div>
@@ -920,8 +928,34 @@ function renderDash(){
     <div class="dcard"><h4>ลูกค้ายอดสูงสุด 10 อันดับ <span class="sub">${n} เดือน</span></h4>${hbars(v.custs, v.total, 10)}</div>
     <div class="dcard"><h4>ยอดขายตามพนักงานขาย <span class="sub">${n} เดือน</span></h4>${hbars(v.emps, v.total, 8)}</div>
   </div>`;
-  monthlyChart(v); yearlyChart(v);
+  monthlyChart(v); yearlyChart(v); yearCmpChart();
 }
+// ---------- Dashboard: เทียบปีที่เลือกเอง ----------
+function buildYearCmp(){
+  const ys = [...document.querySelectorAll('#dPick input:checked')].map(x=>+x.value).sort((a,b)=>a-b);
+  if (!ys.length) return null;
+  const ytd = $('dYMode').value==='ytd', md = DATA.maxD.slice(5), CD = applyCust(DATA.docs);
+  const yi = Object.fromEntries(ys.map((y,i)=>[String(y),i]));
+  const S = ys.map((y,i)=>({y, color: i===ys.length-1 ? '#2a78d6' : YEAR_COLORS[(ys.length-2-i)%YEAR_COLORS.length], vals:Array(12).fill(0), tot:0, bills:0, custs:new Set()}));
+  CD.forEach(d=>{ const i = yi[d.d.slice(0,4)]; if (i===undefined || (ytd && d.d.slice(5)>md)) return;
+    const s = S[i]; s.vals[+d.d.slice(5,7)-1] += d.amt; s.tot += d.amt; if (d.sale) s.bills++; s.custs.add(d.code); });
+  S.forEach(s=>{ s.vals = s.vals.map(r2); s.tot = r2(s.tot); });
+  return {ys, S, ytd, md};
+}
+function yearCmpCard(){
+  const Y = buildYearCmp(); if (!Y) return `<div class="dcard full"><h4>เทียบปีที่เลือก</h4><div class="muted">เลือกปีที่ต้องการเทียบด้านบน (กดปุ่มปี)</div></div>`;
+  const cut = isoToBE(DATA.maxD).slice(0,5), curY = +DATA.maxD.slice(0,4);
+  const rows = Y.S.map((s,i)=>{ const p = i ? Y.S[i-1] : null;
+    return `<tr><td><i style="display:inline-block;width:10px;height:8px;border-radius:2px;background:${s.color};margin-right:5px"></i>ปี ${s.y+543}${(!Y.ytd && s.y===curY && DATA.maxD.slice(5)<'12-31')?` <small class="muted">(ถึง ${cut})</small>`:''}</td><td class="n"><b>${fmt0(s.tot)}</b></td><td class="n">${p&&p.tot?`<span class="${s.tot>=p.tot?'up':'down'}">${s.tot>=p.tot?'▲':'▼'} ${Math.abs((s.tot-p.tot)/Math.abs(p.tot)*100).toFixed(1)}%</span>`:'<span class="muted">-</span>'}</td><td class="c">${s.custs.size}</td><td class="c">${s.bills.toLocaleString()}</td></tr>`; }).join('');
+  return `<div class="dcard full"><h4>เทียบปีที่เลือก <span class="sub">${Y.ytd?`(เฉพาะ 01/01 – ${cut} ของแต่ละปี)`:'(ทั้งปี)'} · ยอดก่อน VAT</span></h4>
+    <div class="legend">${Y.S.map(s=>`<span><i style="background:${s.color}"></i>ปี ${s.y+543}</span>`).join('')}</div>
+    <div style="display:grid;grid-template-columns:2fr 1fr;gap:12px;align-items:start" class="ycmp">
+      <div id="chYCmp"></div>
+      <table class="mtab"><thead><tr><th>ปี</th><th>ยอดขาย</th><th>เทียบปีก่อนหน้า</th><th>ลูกค้า</th><th>บิล</th></tr></thead><tbody>${rows}</tbody></table>
+    </div></div>`;
+}
+function yearCmpChart(){ const Y = buildYearCmp(); if (Y && $('chYCmp')) groupedChart($('chYCmp'), TH_M, Y.S, 220); }
+
 let _rz; window.addEventListener('resize', ()=>{ clearTimeout(_rz); _rz = setTimeout(()=>{ if (TAB==='dash' && VIEW && VIEW.kind==='dash'){ monthlyChart(VIEW); yearlyChart(VIEW); } }, 200); });
 
 // ---------- Excel ----------
@@ -993,6 +1027,11 @@ function exportExcel(){
     const Y = v.yearly, cut = isoToBE(DATA.maxD).slice(0,5);
     const H4 = [{h:'ลำดับ',t:'ctr'},{h:'ปี',t:'ctr'},{h:'ยอดขายทั้งปี',t:'numB'},{h:`ม.ค. ถึง ${cut}`,t:'num'},{h:`เปลี่ยนแปลง % (ม.ค.–${cut})`,t:'pct',f:x=>`IF(OR(ROW()=7,D${x-1}=0),"-",(D${x}-D${x-1})/ABS(D${x-1}))`}];
     XLSX.utils.book_append_sheet(wb, sheet('ยอดขายรายปี', H4, Y.years.map((y,i)=>[i+1,`${y+543}${y===Y.curY&&Y.partial?` (ถึง ${cut})`:''}`,Y.full[i],Y.ytd[i],0]), [6,20,18,18,22], [2,3], -1), 'รายปี');
+    const YC = buildYearCmp();
+    if (YC){
+      const H5 = [{h:'ลำดับ',t:'ctr'},{h:'เดือน',t:'txt'}].concat(YC.S.map(s=>({h:`ปี ${s.y+543}`,t:'num'})));
+      XLSX.utils.book_append_sheet(wb, sheet(`เทียบปีที่เลือก${YC.ytd?` (01/01 – ${cut})`:' (ทั้งปี)'}`, H5, TH_MF.map((m,i)=>[i+1,m].concat(YC.S.map(s=>s.vals[i]))), [6,16].concat(YC.S.map(()=>16)), YC.S.map((s,i)=>i+2), -1), 'เทียบปีที่เลือก');
+    }
     XLSX.writeFile(wb, `Dashboard_ยอดขาย_${fnRange(v.from,v.to)}.xlsx`); return;
   }
   const cols = v.cols;
