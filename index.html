@@ -1485,14 +1485,16 @@ function togglePrint(show){
 }
 // ตอนพิมพ์: ถ้าตารางกว้างกว่ากระดาษ ย่อทั้งหน้าให้พอดี (ไม่ให้คอลัมน์ขวาโดนตัด)
 function fitToPage(){
-  const paper = $('report'); paper.style.zoom = '';
-  const mm = $('pPage').value.includes('portrait') ? 190 : 277, pagePx = mm*96/25.4;
+  const paper = $('report'); paper.style.zoom = ''; paper.style.width = '';
+  const mm = $('pPage').value.includes('portrait') ? 190 : 277, pagePx = Math.floor(mm*96/25.4);
+  // วัดความกว้างจริงของตาราง ที่ความกว้างเท่ากระดาษ (ไม่ใช่ความกว้างจอ)
+  paper.style.width = pagePx + 'px';
   const sec = TAB==='cmp' ? $('tblCmp') : TAB==='sum' ? $('secSum').querySelector('table') : null;
-  const w = Math.max(paper.scrollWidth, sec ? sec.scrollWidth + 34 : 0);
-  if (w > pagePx) paper.style.zoom = (pagePx / w).toFixed(3);
+  const w = Math.max(paper.scrollWidth, sec ? sec.scrollWidth + 4 : 0);
+  if (w > pagePx + 2){ paper.style.width = w + 'px'; paper.style.zoom = (pagePx / w).toFixed(3); }
 }
 window.addEventListener('beforeprint', ()=>{ $('report').classList.add('pp'); if ($('pExec').value!=='none'){ renderExec(); fitExec(); } fitToPage(); });
-window.addEventListener('afterprint', ()=>{ $('report').style.zoom=''; $('execPaper').style.zoom=''; if ($('printbar').classList.contains('hidden')) $('report').classList.remove('pp'); });
+window.addEventListener('afterprint', ()=>{ $('report').style.zoom=''; $('report').style.width=''; $('execPaper').style.zoom=''; if ($('printbar').classList.contains('hidden')) $('report').classList.remove('pp'); });
 loadPrintSettings();
 
 // ---------- start ----------
