@@ -132,42 +132,57 @@
   @media print{ .tabs{display:none!important} .dcard{break-inside:avoid} }
 
   /* ---------- Dashboard ผู้บริหาร (สำหรับพิมพ์) ---------- */
-  .exec{display:none;width:1040px;margin:10px auto 0;background:#fff;font-family:var(--pf,Tahoma),Tahoma,sans-serif;color:#1e2733;font-size:12px;line-height:1.35}
+  .exec{display:none;width:1040px;margin:10px auto 0;background:#fff;font-family:var(--pf,Tahoma),Tahoma,sans-serif;color:#1e2733;font-size:var(--ps,9pt);line-height:1.35}
   body.exec-on.pv .exec{display:block;box-shadow:0 1px 3px rgba(0,0,0,.12);border-radius:6px;overflow:hidden}
   body.exec-only.pv #report{display:none}
   .ex-head{background:linear-gradient(120deg,#13294b 0%,#1f3a5f 60%,#2c5282 100%);color:#fff;padding:12px 18px;display:flex;justify-content:space-between;align-items:flex-end}
-  .ex-head .k{font-size:10px;letter-spacing:2px;opacity:.75}
-  .ex-head .t{font-size:20px;font-weight:bold;margin-top:2px}
-  .ex-head .c{font-size:12px;opacity:.85;margin-top:2px}
-  .ex-head .r{text-align:right;font-size:12px}
-  .ex-head .r b{font-size:14px;display:block}
+  .ex-head .k{font-size:0.833em;letter-spacing:2px;opacity:.75}
+  .ex-head .t{font-size:1.67em;font-weight:bold;margin-top:2px}
+  .ex-head .c{font-size:1em;opacity:.85;margin-top:2px}
+  .ex-head .r{text-align:right;font-size:1em}
+  .ex-head .r b{font-size:1.17em;display:block}
   .ex-body{padding:12px 16px 10px}
   .ex-kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
   .ex-kpi{border:1px solid #e1e6ed;border-left:4px solid #2a78d6;border-radius:4px;padding:7px 10px;background:#f8fafc}
-  .ex-kpi .l{font-size:11px;color:#6b7685}
-  .ex-kpi .v{font-size:18px;font-weight:bold;color:#13294b;margin:1px 0;white-space:nowrap}
-  .ex-kpi .s{font-size:11px;color:#6b7685;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .chip{display:inline-block;padding:0 6px;border-radius:9px;font-size:11px;font-weight:bold}
+  .ex-kpi .l{font-size:0.917em;color:#6b7685}
+  .ex-kpi .v{font-size:1.5em;font-weight:bold;color:#13294b;margin:1px 0;white-space:nowrap}
+  .ex-kpi .s{font-size:0.917em;color:#6b7685;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .chip{display:inline-block;padding:0 6px;border-radius:9px;font-size:0.917em;font-weight:bold}
   .chip.up{background:#e3f4ea;color:#1e7f4f!important}.chip.down{background:#fde8e6;color:#b42318!important}.chip.na{background:#eef1f5;color:#6b7685}
   .ex-row{display:grid;gap:10px;margin-top:10px}
   .ex-row.r1{grid-template-columns:2fr 1fr}.ex-row.r2{grid-template-columns:1fr 1fr}.ex-row.r3{grid-template-columns:1fr 1fr 1fr}
   .ex-card{border:1px solid #e1e6ed;border-radius:4px;padding:8px 10px;min-width:0;break-inside:avoid}
-  .ex-card h5{margin:0 0 4px;font-size:12.5px;color:#13294b;display:flex;justify-content:space-between;align-items:baseline}
-  .ex-card h5 span{font-weight:normal;font-size:10.5px;color:#6b7685}
+  .ex-card h5{margin:0 0 4px;font-size:1.04em;color:#13294b;display:flex;justify-content:space-between;align-items:baseline}
+  .ex-card h5 span{font-weight:normal;font-size:0.875em;color:#6b7685}
   .ex-card svg{width:100%;height:auto;display:block}
   .ex-ins{margin:0;padding-left:16px}
   .ex-ins li{margin:0 0 5px}
   .ex-ins b{color:#13294b}
-  .mv{display:grid;grid-template-columns:1fr auto auto;gap:2px 8px;font-size:11.5px;align-items:center}
+  .mv{display:grid;grid-template-columns:1fr auto auto;gap:2px 8px;font-size:0.958em;align-items:center}
   .mv .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .mv .vv{text-align:right;font-variant-numeric:tabular-nums}
-  .ex-foot{display:flex;justify-content:space-between;color:#8a95a5;font-size:10px;padding:6px 16px 8px;border-top:1px solid #eef1f5}
+  table.ct{width:100%;border-collapse:collapse;font-size:0.958em}
+  table.ct th{background:none;color:#6b7685;border:0;border-bottom:1px solid #e1e6ed;font-size:0.875em;padding:2px 4px;text-align:right}
+  table.ct td{border:0;border-bottom:1px solid #f1f4f7;padding:2px 4px;background:none!important}
+  table.ct td.nm{max-width:170px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  table.ct td.vv{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .mb{height:4px;position:relative;background:#eef1f5;border-radius:2px;margin-top:1px;min-width:70px}
+  .mb i{position:absolute;left:0;top:0;height:4px;background:#2a78d6;border-radius:2px}
+  .mb i.p{background:#b8c2cf;height:4px;opacity:.9}
+  .chip.big{font-size:1.25em;padding:1px 8px}
+  .ex-foot{display:flex;justify-content:space-between;color:#8a95a5;font-size:0.833em;padding:6px 16px 8px;border-top:1px solid #eef1f5}
+  /* แนวตั้ง: จัดเรียงใหม่ให้พอดีกระดาษ */
+  .exec.portrait{width:720px}
+  .exec.portrait .ex-kpis{grid-template-columns:repeat(3,1fr)}
+  .exec.portrait .ex-row.r1,.exec.portrait .ex-row.r2{grid-template-columns:1fr}
+  .exec.portrait .ex-row.r3{grid-template-columns:1fr 1fr}
+  .exec.portrait .ex-head .t{font-size:1.45em}
   @media print{
     body.exec-on .exec{display:block;margin:0;border:0}
     body.exec-first .exec{break-after:page}
     body.exec-last .exec{break-before:page}
     body.exec-only #report{display:none!important}
-    .ex-head,.ex-kpi,.chip,.ex-card,.hb .hbar,.hb .hbar i{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .ex-head,.ex-kpi,.chip,.ex-card,.hb .hbar,.hb .hbar i,.mb,.mb i{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   }
 
   /* แถบตั้งค่าการพิมพ์ */
@@ -704,8 +719,8 @@ function renderSummary(){
 function ymAdd(ym,k){ let [y,m]=ym.split('-').map(Number); m+=k; while(m<1){m+=12;y--;} while(m>12){m-=12;y++;} return `${y}-${pad(m)}`; }
 function monthsBack(end,n){ const out=[]; for(let i=n-1;i>=0;i--) out.push(ymAdd(end,-i)); return out; }
 const ymShort = ym => `${TH_M[+ym.slice(5,7)-1]} ${String(+ym.slice(0,4)+543).slice(2)}`;
-function buildCompare(){
-  const gb = $('groupBy').value==='emp' ? 'emp' : 'cust', cust = getCust();
+function buildCompare(gbForce){
+  const gb = gbForce || ($('groupBy').value==='emp' ? 'emp' : 'cust'), cust = getCust();
   const unit = $('cmpUnit').value;
   let B, from, to, period, title, keyOf, partialLast, n;
   if (unit==='year'){
@@ -1221,6 +1236,7 @@ function buildExec(){
 function chipH(c,p){ if (p===null || p===undefined || !p) return '<span class="chip na">ไม่มีข้อมูลเทียบ</span>'; const x=(c-p)/Math.abs(p)*100; return `<span class="chip ${x>=0?'up':'down'}">${x>=0?'▲':'▼'} ${Math.abs(x).toFixed(1)}%</span>`; }
 function renderExec(){
   if (!DATA || !DATA.docs || !DATA.docs.length) return;
+  if (TAB==='cmp') return renderExecCmp();
   const E = buildExec(), cut = isoToBE(E.effTo);
   const pctOf = (a,b)=> b ? (a/b*100).toFixed(1)+'%' : '-';
   const top3 = E.custs.slice(0,3), top3p = r2(top3.reduce((s,c)=>s+c.net,0));
@@ -1266,6 +1282,107 @@ function renderExec(){
   const Y = E.yearly;
   barChart($('exY'), Y.years.map(y=>String(y+543)+(y===Y.curY&&Y.partial?'*':'')), Y.full, Y.ytd, ()=>'', 170);
 }
+// กราฟแท่งกลุ่ม: แกน X = เดือน, แต่ละปีเป็น 1 สี (ปีล่าสุด = น้ำเงิน)
+const YEAR_COLORS = ['#b8c2cf','#7c3aed','#0f766e','#c2410c','#8a95a5'];
+function groupedChart(box, labels, series, H=200){
+  const W = 900, ml=56, mr=8, mt=10, mb=26, iw=W-ml-mr, ih=H-mt-mb, n=labels.length, k=series.length;
+  const all = series.flatMap(s=>s.vals), mx = Math.max(...all,1), mn = Math.min(0,...all);
+  const step = niceStep((mx-mn)/4), top = Math.ceil(mx/step)*step, bot = Math.floor(mn/step)*step;
+  const y = v => mt + ih - (v-bot)/(top-bot)*ih, bw = iw/n, gw = Math.min(bw*0.78, 16*k+4), w = Math.max(3, gw/k - 2);
+  let g = '';
+  for (let t=bot; t<=top+1e-6; t+=step) g += `<line class="grid" x1="${ml}" x2="${W-mr}" y1="${y(t)}" y2="${y(t)}"/><text class="ax" x="${ml-6}" y="${y(t)+3}" text-anchor="end">${compactTH(t)}</text>`;
+  labels.forEach((lb,i)=>{
+    const x0 = ml + bw*i + (bw-gw)/2;
+    series.forEach((s,j)=>{
+      const v = s.vals[i]; if (!v) return;
+      const x = x0 + j*(w+2), y0 = y(0), y1 = y(v), h = Math.abs(y0-y1), r = Math.min(2.5, h, w/2);
+      g += v>=0 ? `<path d="M${x},${y0} V${y1+r} Q${x},${y1} ${x+r},${y1} H${x+w-r} Q${x+w},${y1} ${x+w},${y1+r} V${y0} Z" fill="${s.color}"/>` : `<rect x="${x}" y="${y0}" width="${w}" height="${h}" fill="${s.color}"/>`;
+    });
+    g += `<text class="ax" x="${ml+bw*i+bw/2}" y="${H-8}" text-anchor="middle">${lb}</text>`;
+  });
+  g += `<line x1="${ml}" x2="${W-mr}" y1="${y(0)}" y2="${y(0)}" stroke="#9aa5b4"/>`;
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${g}</svg>`;
+}
+
+// ---------- Dashboard ผู้บริหาร สำหรับหน้า "เปรียบเทียบ เดือน/ปี" ----------
+function renderExecCmp(){
+  const C = buildCompare('cust'), M = buildCompare('emp'), n = C.n, B = C.B, uw = C.uw;
+  const lab = i => B[i].full + ((C.partialLast && i===n-1) ? `*` : '');
+  const L = n-1, P = n-2, hasP = n>1;
+  const tot = C.colTot, last = tot[L], prev = hasP ? tot[P] : null;
+  const custIn = i => C.rows.filter(r=>Math.abs(r.v[i])>0.005).length;
+  const pct = (a,b)=> b ? (a-b)/Math.abs(b)*100 : null;
+  // KPI
+  let kp = '';
+  const colors = ['#2a78d6','#0f766e','#7c3aed','#c2410c','#64748b'];
+  if (n<=4){
+    B.forEach((b,i)=>{ kp += `<div class="ex-kpi" style="border-left-color:${colors[i]}"><div class="l">ยอดขาย ${lab(i)}</div><div class="v">${fmtI(tot[i])}</div><div class="s">${i?chipH(tot[i],tot[i-1])+' เทียบ '+B[i-1].short:'<span class="chip na">ฐานเปรียบเทียบ</span>'}</div></div>`; });
+    kp += `<div class="ex-kpi" style="border-left-color:${colors[n]}"><div class="l">ลูกค้าที่มียอด ${B[L].short}</div><div class="v">${custIn(L)} ราย</div><div class="s">${hasP?chipH(custIn(L),custIn(P))+' '+B[P].short+' '+custIn(P)+' ราย':'&nbsp;'}</div></div>`;
+  } else {
+    const best = tot.indexOf(Math.max(...tot));
+    kp = `<div class="ex-kpi"><div class="l">ยอดขายรวม ${n} ${uw}</div><div class="v">${fmtI(C.total)}</div><div class="s">เฉลี่ย ${fmtI(C.total/n)} / ${uw}</div></div>
+      <div class="ex-kpi" style="border-left-color:#0f766e"><div class="l">${uw}ยอดสูงสุด</div><div class="v">${B[best].full}</div><div class="s">${fmtI(tot[best])}</div></div>
+      <div class="ex-kpi" style="border-left-color:#7c3aed"><div class="l">${lab(L)}</div><div class="v">${fmtI(last)}</div><div class="s">${chipH(last,prev)} เทียบ ${B[P].short}</div></div>
+      <div class="ex-kpi" style="border-left-color:#c2410c"><div class="l">${lab(L)} เทียบเฉลี่ย</div><div class="v">${chipH(last,C.total/n).replace('chip ','chip big ')}</div><div class="s">เฉลี่ย ${fmtI(C.total/n)}</div></div>
+      <div class="ex-kpi" style="border-left-color:#64748b"><div class="l">ลูกค้าที่มียอด ${B[L].short}</div><div class="v">${custIn(L)} ราย</div><div class="s">${chipH(custIn(L),custIn(P))} ${B[P].short} ${custIn(P)} ราย</div></div>`;
+  }
+  // ลูกค้า งวดล่าสุด vs งวดก่อน
+  const cl = C.rows.map(r=>({key:r.key,name:r.name,last:r.v[L],prev:hasP?r.v[P]:0,diff:r2(r.v[L]-(hasP?r.v[P]:0))}));
+  const ups = hasP ? cl.filter(c=>c.diff>0.005).sort((a,b)=>b.diff-a.diff).slice(0,5) : [];
+  const downs = hasP ? cl.filter(c=>c.diff<-0.005).sort((a,b)=>a.diff-b.diff).slice(0,5) : [];
+  const newC = hasP ? cl.filter(c=>c.last>0.005 && Math.abs(c.prev)<0.005) : [];
+  const lostC = hasP ? cl.filter(c=>Math.abs(c.last)<0.005 && c.prev>0.005) : [];
+  const nUp = cl.filter(c=>c.diff>0.005).length, nDown = cl.filter(c=>c.diff<-0.005).length;
+  const topL = cl.filter(c=>Math.abs(c.last)>0.005).sort((a,b)=>b.last-a.last);
+  const top3 = r2(topL.slice(0,3).reduce((s,c)=>s+c.last,0));
+  // ตารางเทียบ 2 งวด
+  const cmpTable = (list, k) => {
+    const rows = list.slice(0,k), mx = Math.max(...rows.map(r=>Math.max(r.last,r.prev)),1);
+    return `<table class="ct"><thead><tr><th></th>${hasP?`<th>${B[P].short}</th>`:''}<th>${B[L].short}${C.partialLast?'*':''}</th>${hasP?'<th>เปลี่ยนแปลง</th>':''}</tr></thead><tbody>${rows.map(r=>`<tr><td class="nm" title="${esc(r.name)}">${esc(shortName(r.name))}</td>${hasP?`<td class="vv">${fmtI(r.prev)}</td>`:''}<td class="vv"><b>${fmtI(r.last)}</b><div class="mb"><i class="p" style="width:${Math.max(0,r.prev)/mx*100}%"></i><i style="width:${Math.max(0,r.last)/mx*100}%"></i></div></td>${hasP?`<td class="vv">${r.prev?chipH(r.last,r.prev):(r.last?'<span class="chip up">ใหม่</span>':'-')}</td>`:''}</tr>`).join('')}</tbody></table>`;
+  };
+  const em = M.rows.map(r=>({key:r.key,name:r.name,last:r.v[L],prev:hasP?r.v[P]:0})).sort((a,b)=>b.last-a.last);
+  const mv = (list, up) => list.length ? `<div class="mv">${list.map(c=>`<div class="nm" title="${esc(c.name)}">${esc(shortName(c.name))}</div><div class="vv">${fmtI(c.last)}</div><div class="vv ${up?'up':'down'}">${up?'+':''}${fmtI(c.diff)}${c.prev?` <small>(${up?'+':''}${(c.diff/Math.abs(c.prev)*100).toFixed(0)}%)</small>`:' <small>(ใหม่)</small>'}</div>`).join('')}</div>` : '<div class="muted">ไม่มีข้อมูล</div>';
+  // ประเด็นสำคัญ
+  const ins = [];
+  if (hasP){ const x = pct(last,prev); ins.push(`ยอดขาย <b>${lab(L)}</b> ${fmt0(last)} บาท ${x===null?'':`${x>=0?'<b class="up">สูงขึ้น':'<b class="down">ลดลง'} ${Math.abs(x).toFixed(1)}%</b>`} เทียบ ${B[P].full} (${fmt0(prev)})`); }
+  if (n>2){ const x = pct(last, tot[0]); if (x!==null) ins.push(`เทียบกับ${uw}แรกของช่วง (${B[0].full}) ยอดขาย${x>=0?'<b class="up">เพิ่มขึ้น':'<b class="down">ลดลง'} ${Math.abs(x).toFixed(1)}%</b>`); }
+  if (hasP) ins.push(`ลูกค้าที่ยอด<b class="up">เพิ่มขึ้น ${nUp} ราย</b> · ยอด<b class="down">ลดลง ${nDown} ราย</b> · ลูกค้าใหม่ ${newC.length} ราย · ไม่มียอดใน${B[L].short} ${lostC.length} ราย`);
+  if (ups.length) ins.push(`โตมากที่สุด: <b>${esc(shortName(ups[0].name))}</b> <span class="up">+${fmtI(ups[0].diff)}</span>` + (downs.length?` · ลดลงมากที่สุด: <b>${esc(shortName(downs[0].name))}</b> <span class="down">${fmtI(downs[0].diff)}</span>`:''));
+  if (topL.length) ins.push(`ใน${B[L].short} ลูกค้า 3 อันดับแรกคิดเป็น <b>${last?(top3/last*100).toFixed(1):0}%</b> ของยอดขาย นำโดย <b>${esc(shortName(topL[0].name))}</b>`);
+  if (C.partialLast) ins.push(`<span class="muted">* ${B[L].full} ข้อมูลถึง ${isoToBE(DATA.maxD)} (ยังไม่ครบ${uw})</span>`);
+  $('execPaper').innerHTML = `
+    <div class="ex-head">
+      <div><div class="k">EXECUTIVE SUMMARY · SALES COMPARISON</div><div class="t">สรุปผู้บริหาร · เปรียบเทียบยอดขาย${C.unit==='year'?'รายปี':'รายเดือน'}</div><div class="c">${esc(DATA.company || 'บริษัท วี แพค การพิมพ์และบรรจุภัณฑ์ จำกัด')}</div></div>
+      <div class="r"><b>${esc(C.period)}</b>ข้อมูล ณ ${isoToBE(DATA.maxD)} · ยอดก่อน VAT</div>
+    </div>
+    <div class="ex-body">
+      <div class="ex-kpis">${kp}</div>
+      <div class="ex-row r1">
+        <div class="ex-card">${C.unit==='year'
+          ? `<h5>ยอดขายรายเดือน เทียบแต่ละปี <span>${B.map((b,i)=>`<i style="display:inline-block;width:10px;height:7px;border-radius:2px;background:${i===L?'#2a78d6':YEAR_COLORS[(L-1-i)%YEAR_COLORS.length]}"></i> ${b.short}`).join(' &nbsp; ')}</span></h5>`
+          : `<h5>ยอดขายแต่ละ${uw} <span>ยอดก่อน VAT${C.partialLast?' · * ยังไม่ครบ'+uw:''}</span></h5>`}<div id="exC"></div></div>
+        <div class="ex-card"><h5>ประเด็นสำคัญ</h5><ul class="ex-ins">${ins.map(x=>`<li>${x}</li>`).join('')}</ul></div>
+      </div>
+      <div class="ex-row r2">
+        <div class="ex-card"><h5>ลูกค้า Top 10 <span>${hasP?B[L].short+' เทียบ '+B[P].short:B[L].short}</span></h5>${cmpTable(topL,10)}</div>
+        <div class="ex-card"><h5>ยอดตามพนักงานขาย <span>${hasP?B[L].short+' เทียบ '+B[P].short:B[L].short}</span></h5>${cmpTable(em,8)}</div>
+      </div>
+      <div class="ex-row r3">
+        <div class="ex-card"><h5>ลูกค้ายอดเพิ่มขึ้นมากที่สุด <span>${hasP?B[L].short+' vs '+B[P].short:''}</span></h5>${hasP?mv(ups,true):'<div class="muted">เลือกอย่างน้อย 2 '+uw+'</div>'}</div>
+        <div class="ex-card"><h5>ลูกค้ายอดลดลงมากที่สุด <span>${hasP?B[L].short+' vs '+B[P].short:''}</span></h5>${hasP?mv(downs,false):'<div class="muted">เลือกอย่างน้อย 2 '+uw+'</div>'}</div>
+        <div class="ex-card"><h5>ลูกค้าใหม่ / ไม่มียอด <span>${hasP?'ใน'+B[L].short:''}</span></h5>${hasP?`<div class="mv">${newC.sort((a,b)=>b.last-a.last).slice(0,3).map(c=>`<div class="nm">🆕 ${esc(shortName(c.name))}</div><div class="vv">${fmtI(c.last)}</div><div></div>`).join('')}${lostC.sort((a,b)=>b.prev-a.prev).slice(0,3).map(c=>`<div class="nm">⏸ ${esc(shortName(c.name))}</div><div class="vv muted">${fmtI(c.prev)}</div><div class="vv down"><small>ไม่มียอด</small></div>`).join('')}</div><div class="muted" style="font-size:10.5px;margin-top:3px">ใหม่ ${newC.length} ราย · ไม่มียอด ${lostC.length} ราย</div>`:''}</div>
+      </div>
+    </div>
+    <div class="ex-foot"><span>ยอดขายสุทธิก่อน VAT รวมใบลด/เพิ่มหนี้ ไม่รวมใบที่ยกเลิก${C.cust&&getCust().label?' · '+esc(getCust().label):''}</span><span>พิมพ์เมื่อ ${nowBE()} · V-pack</span></div>`;
+  if (C.unit==='year'){
+    const ytd = $('yMode').value==='ytd', md = DATA.maxD.slice(5), CD = applyCust(DATA.docs);
+    const series = B.map((b,i)=>({color: i===L ? '#2a78d6' : YEAR_COLORS[(L-1-i)%YEAR_COLORS.length], vals: Array(12).fill(0)}));
+    const yi = Object.fromEntries(B.map((b,i)=>[b.key,i]));
+    CD.forEach(d=>{ const i = yi[d.d.slice(0,4)]; if (i===undefined || (ytd && d.d.slice(5)>md)) return; series[i].vals[+d.d.slice(5,7)-1] += d.amt; });
+    groupedChart($('exC'), TH_M, series, 190);
+  } else barChart($('exC'), B.map((b,i)=>b.short+((C.partialLast&&i===L)?'*':'')), tot, tot.map(()=>null), ()=>'', 190);
+}
+
 // ย่อ Dashboard ให้พอดี 1 หน้ากระดาษ
 function fitExec(){
   const ep = $('execPaper'); ep.style.zoom = ''; ep.style.display = 'block';
@@ -1302,6 +1419,7 @@ function applyPrint(silent){
   const f = $('pFont').value, sz = $('pSize').value, pg = $('pPage').value, ex = $('pExec').value;
   const paper = $('report');
   [paper, $('execPaper')].forEach(el=>{ el.style.setProperty('--pf', FONT_CSS[f] || f); el.style.setProperty('--ps', sz + 'pt'); });
+  $('execPaper').classList.toggle('portrait', pg.includes('portrait'));
   setExecMode(ex);
   $('pageStyle').textContent = `@page{size:${pg};margin:10mm}`;
   if (f==='Sarabun' && !$('gfSarabun')){
