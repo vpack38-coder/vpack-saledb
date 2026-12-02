@@ -180,6 +180,8 @@
   .exec.portrait .ex-head .t{font-size:1.45em}
   @media print{
     body.exec-on .exec{display:block;margin:0;border:0}
+    body.exec-inline .exec{margin:0 0 6mm}
+    body.exec-inline .exec + #report, body.exec-inline #report + .exec{margin-top:6mm}
     body.exec-first .exec{break-after:page}
     body.exec-last .exec{break-before:page}
     body.exec-only #report{display:none!important}
@@ -287,8 +289,10 @@
       <span class="lbl">Dashboard ผู้บริหาร</span>
       <select id="pExec" onchange="applyPrint()">
         <option value="none">ไม่แนบ</option>
-        <option value="first">แนบไว้หน้าแรก</option>
-        <option value="last">แนบไว้หน้าสุดท้าย</option>
+        <option value="top">ไว้ด้านบน ต่อกันในหน้าเดียว</option>
+        <option value="bottom">ไว้ด้านล่าง ต่อกันในหน้าเดียว</option>
+        <option value="first">แยกหน้า · ไว้หน้าแรก</option>
+        <option value="last">แยกหน้า · ไว้หน้าสุดท้าย</option>
         <option value="only">พิมพ์เฉพาะ Dashboard</option>
       </select>
       <span class="hint" id="pHint"></span>
@@ -1225,7 +1229,8 @@ function setExecMode(ex){
   b.classList.toggle('exec-on', ex!=='none'); b.classList.toggle('exec-first', ex==='first' || ex==='only');
   b.classList.toggle('exec-last', ex==='last'); b.classList.toggle('exec-only', ex==='only');
   const ep = $('execPaper'), rp = $('report');
-  if (ex==='last') rp.after(ep); else rp.before(ep);
+  if (ex==='last' || ex==='bottom') rp.after(ep); else rp.before(ep);
+  b.classList.toggle('exec-inline', ex==='top' || ex==='bottom');
   if (DATA && DATA.docs && DATA.docs.length && ex!=='none' && b.classList.contains('pv')) renderExec();
 }
 function yearlyData(CD){
@@ -1427,7 +1432,8 @@ function fitExec(){
   const ep = $('execPaper'); ep.style.zoom = ''; ep.style.display = 'block';
   const port = $('pPage').value.includes('portrait');
   const pw = (port?190:277)*96/25.4, ph = (port?277:190)*96/25.4 - 4;
-  const z = Math.min(1, pw/ep.scrollWidth, ph/ep.scrollHeight);
+  const inline = ['top','bottom'].includes($('pExec').value);   // ต่อกันในหน้าเดียว: ย่อเฉพาะความกว้าง
+  const z = inline ? Math.min(1, pw/ep.scrollWidth) : Math.min(1, pw/ep.scrollWidth, ph/ep.scrollHeight);
   ep.style.display = '';
   if (z < 1) ep.style.zoom = z.toFixed(3);
 }
