@@ -316,7 +316,7 @@
       <button class="btn green" onclick="window.print()">🖨 สั่งพิมพ์</button>
       <button class="btn line" onclick="togglePrint(false)">ปิด</button>
     </div>
-    <input type="file" id="file" accept=".csv,.CSV" class="hidden">
+    <input type="file" id="file" accept=".csv,.CSV,.json" class="hidden">
 
     <div class="tabs">
       <button id="tab-sum" class="on" onclick="setTab('sum')">📋 สรุปยอดขาย</button>
@@ -507,9 +507,18 @@ async function loadItems(){
     DATA.prod = prod;
     DATA.items = j.rows.map(r=>({d:r[0], no:r[1], code:r[2], pc:r[3], qty:+r[4], price:+r[5], amt:+r[6]}));
     DATA.itemsByNo = new Map(); DATA.items.forEach(it=>{ (DATA.itemsByNo.get(it.no) || DATA.itemsByNo.set(it.no, []).get(it.no)).push(it); });
-    if (TAB==='prod' || document.body.classList.contains('pv')) render();
-  }catch(err){ DATA.itemsErr = err.message; if (TAB==='prod') render(); }
+  }catch(err){ DATA.itemsErr = err.message; }
+  try{
+    const k = await rpc('sr_so', {p_pin: PIN});
+    DATA.prod = DATA.prod || {};
+    Object.entries(k.prod||{}).forEach(([pc,v])=>{ if (!DATA.prod[pc]) DATA.prod[pc] = v; });
+    DATA.so = k.rows.map(r=>({d:r[0], so:r[1], po:r[2], code:r[3], pc:r[4], qty:+r[5], unit:r[6], price: r[7]===null ? null : +r[7], st:r[8], inv: r[9] ? r[9].split(',') : [], dqty:+r[10]}));
+    DATA.soUpdatedAt = k.updatedAt;
+    DATA.soBySI = new Map(); DATA.so.forEach(x=>x.inv.forEach(si=>{ (DATA.soBySI.get(si) || DATA.soBySI.set(si, []).get(si)).push(x); }));
+  }catch(err){ DATA.soErr = err.message; }
+  if (TAB==='prod' || document.body.classList.contains('pv')) render();
 }
+const soStatus = st => st==='P' ? 'ส่งครบ' : st==='1' ? 'ยังส่งไม่ครบ' : st==='L' ? 'ปิดรายการ' : st;
 const pName = pc => (DATA.prod && DATA.prod[pc] ? DATA.prod[pc][0] : pc);
 const pUnit = pc => (DATA.prod && DATA.prod[pc] ? DATA.prod[pc][1] : '');
 const fmtQ = n => (Math.round(n*1000)/1000).toLocaleString('th-TH', {maximumFractionDigits:3});
@@ -684,8 +693,15 @@ function buildView(){
   const rows = [...map.values()].map(g=>({...g, net:r2(g.net), vat:r2(g.vat), gross:r2(g.gross), sale:r2(g.sale), adj:r2(g.adj), ncust:g.custs.size}));
   // m:false = ซ่อนบนมือถือ
   let cols;
-  if (gb==='cust') cols = [
-    {h:'รหัสลูกค้า',k:'key',t:'code',w:18,m:false},{h:'ชื่อลูกค้า',k:'name',t:'name',w:50},{h:'เครดิต (วัน)',k:'credit',t:'int',w:10,nosum:true,m:false},{h:'จำนวนบิล',k:'bills',t:'int',w:9,m:false}];
+  if (gb==='cust'){
+    cols = [{h:'รหัสลูกค้า',k:'key',t:'code',w:18,m:false},{h:'ชื่อลูกค้า',k:'name',t:'name',w:50},{h:'เครดิต (วัน)',k:'credit',t:'int',w:10,nosum:true,m:false}];
+    if (DATA.so && DATA.so.length){
+      const so = new Map(); DATA.so.forEach(x=>{ if (x.d>=R.from && x.d<=R.to){ (so.get(x.code) || so.set(x.code,new Set()).get(x.code)).add(x.so); } });
+      rows.forEach(r=>{ r.nso = so.has(r.key) ? so.get(r.key).size : 0; });
+      cols.push({h:'สั่งผลิต (SO)',k:'nso',t:'int',w:10,m:false});
+    }
+    cols.push({h:'ครั้งที่ส่ง (บิล)',k:'bills',t:'int',w:10,m:false});
+  }
   else if (gb==='emp') cols = [
     {h:'รหัสพนักงาน',k:'key',t:'code',w:14,m:false},{h:'ชื่อพนักงานขาย',k:'name',t:'name',w:34},{h:'จำนวนลูกค้า',k:'ncust',t:'int',w:11,nosum:true,m:false},{h:'จำนวนบิล',k:'bills',t:'int',w:9,m:false}];
   else cols = [
@@ -786,15 +802,23 @@ function buildProd(){
   const q = ($('pq').value||'').trim().toLowerCase();
   const lines = DATA.items.filter(it=>it.d>=R.from && it.d<=R.to && custSet.has(it.code) && (!q || it.pc.toLowerCase().includes(q) || pName(it.pc).toLowerCase().includes(q)));
   const m = new Map();
+  const newG = pc => ({key:pc, name:pName(pc), unit:pUnit(pc), qty:0, net:0, bills:new Set(), custs:new Set(), lastD:'', lastP:0, lines:[], sos:new Set(), soQty:0, soLines:[], soLastD:'', soLastP:null});
+  const soLines = (DATA.so||[]).filter(x=>x.d>=R.from && x.d<=R.to && custSet.has(x.code) && (!q || x.pc.toLowerCase().includes(q) || pName(x.pc).toLowerCase().includes(q)));
+  soLines.forEach(x=>{
+    let g = m.get(x.pc); if (!g){ g = newG(x.pc); m.set(x.pc,g); }
+    g.sos.add(x.so); g.soQty += x.qty; g.soLines.push(x); g.custs.add(x.code);
+    if (x.d>=g.soLastD){ g.soLastD = x.d; if (x.price!==null) g.soLastP = x.price; }
+  });
   lines.forEach(it=>{
     let g = m.get(it.pc);
-    if (!g){ g = {key:it.pc, name:pName(it.pc), unit:pUnit(it.pc), qty:0, net:0, bills:new Set(), custs:new Set(), lastD:'', lastP:0, lines:[]}; m.set(it.pc,g); }
+    if (!g){ g = newG(it.pc); m.set(it.pc,g); }
     g.qty += it.qty; g.net += it.amt; g.custs.add(it.code); g.lines.push(it);
     if (isSale(it.no)){ g.bills.add(it.no); if (it.d>=g.lastD){ g.lastD = it.d; g.lastP = it.price; } }
   });
-  const rows = [...m.values()].map(g=>({...g, qty:Math.round(g.qty*1000)/1000, net:r2(g.net), nb:g.bills.size, nc:g.custs.size, avg: g.qty ? g.net/g.qty : 0}));
+  const rows = [...m.values()].map(g=>({...g, qty:Math.round(g.qty*1000)/1000, soQty:Math.round(g.soQty*1000)/1000, net:r2(g.net), nb:g.bills.size, ns:g.sos.size, nc:g.custs.size, avg: g.qty ? g.net/g.qty : 0,
+    priceNow: g.soLastP!==null && g.soLastD>=g.lastD ? g.soLastP : (g.lastP || g.soLastP || 0), lastAny: g.soLastD>g.lastD ? g.soLastD : g.lastD}));
   const net = r2(lines.reduce((s,it)=>s+it.amt,0));
-  return {kind:'prod', R, q, rows, lines, net, nBills:new Set(lines.filter(it=>isSale(it.no)).map(it=>it.no)).size, nCust:new Set(lines.map(it=>it.code)).size,
+  return {kind:'prod', R, q, rows, lines, net, soLines, nSO:new Set(soLines.map(x=>x.so)).size, hasSO: !!(DATA.so && DATA.so.length), nBills:new Set(lines.filter(it=>isSale(it.no)).map(it=>it.no)).size, nCust:new Set(lines.map(it=>it.code)).size,
     title:'รายงานยอดขายตามสินค้า (ประจำงวด)',
     period:`${R.label?R.label+' · ':''}วันที่ ${isoToBE(R.from)} ถึง ${isoToBE(R.to)}${cust.label?' · '+cust.label:''}${q?` · สินค้าที่มีคำว่า “${q}”`:''}`,
     note:'หมายเหตุ: ยอดก่อน VAT ตามรายการสินค้าในใบส่งของ (รวมใบลด/เพิ่มหนี้) · ราคาเฉลี่ย = ยอดขาย ÷ จำนวน'};
@@ -811,18 +835,22 @@ function renderProd(){
   $('kpis').innerHTML = `
     <div class="kpi"><div class="l">ยอดขายสินค้า (ก่อน VAT)</div><div class="v big">${fmt0(v.net)}</div><div class="s">${v.lines.length.toLocaleString()} บรรทัดสินค้า</div></div>
     <div class="kpi"><div class="l">จำนวนรายการสินค้า</div><div class="v">${v.rows.length.toLocaleString()} รายการ</div><div class="s">จาก ${v.nBills.toLocaleString()} บิล</div></div>
-    <div class="kpi"><div class="l">ลูกค้าที่ซื้อ</div><div class="v">${v.nCust.toLocaleString()} ราย</div><div class="s">&nbsp;</div></div>
+    <div class="kpi"><div class="l">ใบสั่งขาย (SO)</div><div class="v">${v.hasSO?v.nSO.toLocaleString()+' ใบ':'-'}</div><div class="s">${v.hasSO?`ลูกค้า ${v.nCust} ราย`:'ยังไม่มีข้อมูล SO (อัป PSALEORD.CSV)'}</div></div>
     <div class="kpi"><div class="l">สินค้ายอดสูงสุด</div><div class="v" style="font-size:13px" title="${top?esc(top.name):''}">${top?esc(top.name.slice(0,40)):'-'}</div><div class="s">${top?fmt0(top.net)+' ('+(v.net?(top.net/v.net*100).toFixed(1):0)+'%)':''}</div></div>`;
-  T.tHead.innerHTML = `<tr><th>ลำดับ</th><th class="hm">รหัสสินค้า</th><th>ชื่อสินค้า</th><th>จำนวน</th><th class="hm">หน่วย</th><th class="hm">จำนวนบิล</th><th class="hm">ลูกค้า</th><th class="hm">ราคาเฉลี่ย<br>/หน่วย</th><th class="hm">ราคาล่าสุด</th><th class="hm">ขายล่าสุด</th><th>ยอดขาย<br>(ก่อน VAT)</th><th>สัดส่วน</th></tr>`;
-  if (!v.rows.length){ T.tBodies[0].innerHTML = `<tr><td colspan="12" class="empty">ไม่มีรายการสินค้าในช่วงที่เลือก${DATA.items.length?'':' — ต้องอัปไฟล์ PCRSX1 ใหม่อีกครั้งเพื่อให้มีข้อมูลสินค้า'}</td></tr>`; T.tFoot.innerHTML=''; return; }
+  T.tHead.innerHTML = `<tr><th>ลำดับ</th><th class="hm">รหัสสินค้า</th><th>ชื่อสินค้า</th><th title="จำนวนใบสั่งขาย (SO) ในช่วงนี้">สั่งผลิต<br>(SO)</th><th class="hm">จำนวนสั่ง</th><th class="hm" title="จำนวนใบส่งของ/ใบกำกับ">ครั้งที่ส่ง<br>(บิล)</th><th>จำนวนส่ง</th><th class="hm">หน่วย</th><th class="hm">ลูกค้า</th><th class="hm">ราคาเฉลี่ย<br>/หน่วย</th><th class="hm">ราคาล่าสุด</th><th class="hm">ล่าสุด</th><th>ยอดขาย<br>(ก่อน VAT)</th><th>สัดส่วน</th></tr>`;
+  if (!v.rows.length){ T.tBodies[0].innerHTML = `<tr><td colspan="14" class="empty">ไม่มีรายการสินค้าในช่วงที่เลือก${DATA.items.length?'':' — ต้องอัปไฟล์ PCRSX1 ใหม่อีกครั้งเพื่อให้มีข้อมูลสินค้า'}</td></tr>`; T.tFoot.innerHTML=''; return; }
   const mx = Math.max(...v.rows.map(r=>r.net),1), shown = v.rows.slice(0,500);
-  T.tBodies[0].innerHTML = shown.map((r,i)=>`<tr class="clk" data-i="${i}"><td class="c">${i+1}</td><td class="code hm">${esc(r.key)}</td><td class="name">${esc(r.name)}</td><td class="n">${fmtQ(r.qty)}</td><td class="c hm">${esc(r.unit)}</td><td class="c hm">${r.nb}</td><td class="c hm">${r.nc}</td><td class="n hm">${r.avg?r.avg.toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:4}):'-'}</td><td class="n hm">${r.lastP?r.lastP.toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:4}):'-'}</td><td class="c hm">${r.lastD?isoToBE(r.lastD):'-'}</td><td class="n"><b>${fmt(r.net)}</b></td><td><div class="share"><div class="bar" style="width:${Math.max(2,r.net/mx*70)}px"></div><span>${v.net?(r.net/v.net*100).toFixed(1):'0.0'}%</span></div></td></tr>`).join('')
-    + (v.rows.length>500 ? `<tr><td colspan="12" class="det-more">แสดง 500 รายการแรก จากทั้งหมด ${v.rows.length.toLocaleString()} รายการ — ใช้ช่องค้นหาสินค้าเพื่อกรอง</td></tr>` : '');
-  T.tFoot.innerHTML = `<tr><td colspan="3" class="c">รวม ${v.rows.length.toLocaleString()} รายการ</td><td></td><td class="hm"></td><td class="c hm">${v.nBills.toLocaleString()}</td><td class="c hm">${v.nCust}</td><td class="hm"></td><td class="hm"></td><td class="hm"></td><td class="n">${fmt0(v.net)}</td><td class="n">100.0%</td></tr>`;
+  const fp = x => x ? x.toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:4}) : '-';
+  T.tBodies[0].innerHTML = shown.map((r,i)=>`<tr class="clk" data-i="${i}"><td class="c">${i+1}</td><td class="code hm">${esc(r.key)}</td><td class="name">${esc(r.name)}</td><td class="c"><b>${v.hasSO?(r.ns||'<span class="muted">-</span>'):'<span class="muted">-</span>'}</b></td><td class="n hm">${r.soQty?fmtQ(r.soQty):'-'}</td><td class="c hm">${r.nb||'-'}</td><td class="n">${r.qty?fmtQ(r.qty):'-'}</td><td class="c hm">${esc(r.unit)}</td><td class="c hm">${r.nc}</td><td class="n hm">${fp(r.avg)}</td><td class="n hm">${fp(r.priceNow)}</td><td class="c hm">${r.lastAny?isoToBE(r.lastAny):'-'}</td><td class="n"><b>${fmt(r.net)}</b></td><td><div class="share"><div class="bar" style="width:${Math.max(2,r.net/mx*70)}px"></div><span>${v.net?(r.net/v.net*100).toFixed(1):'0.0'}%</span></div></td></tr>`).join('')
+    + (v.rows.length>500 ? `<tr><td colspan="14" class="det-more">แสดง 500 รายการแรก จากทั้งหมด ${v.rows.length.toLocaleString()} รายการ — ใช้ช่องค้นหาสินค้าเพื่อกรอง</td></tr>` : '');
+  T.tFoot.innerHTML = `<tr><td colspan="3" class="c">รวม ${v.rows.length.toLocaleString()} รายการ</td><td class="c">${v.hasSO?v.nSO.toLocaleString():'-'}</td><td class="hm"></td><td class="c hm">${v.nBills.toLocaleString()}</td><td></td><td class="hm"></td><td class="c hm">${v.nCust}</td><td class="hm"></td><td class="hm"></td><td class="hm"></td><td class="n">${fmt0(v.net)}</td><td class="n">100.0%</td></tr>`;
   T.tBodies[0].querySelectorAll('tr.clk').forEach(tr=>tr.addEventListener('click', ()=>{
-    const r = shown[+tr.dataset.i]; toggleDetail(tr, 12, ()=>{
+    const r = shown[+tr.dataset.i]; toggleDetail(tr, 14, ()=>{
       const ls = r.lines.slice().sort((a,b)=>a.d<b.d?1:-1), lim = ls.slice(0,60);
-      return `<table class="det-t"><thead><tr><th>วันที่</th><th>เลขที่บิล</th><th>ลูกค้า</th><th>จำนวน</th><th>ราคา/หน่วย</th><th>ยอดเงิน</th></tr></thead><tbody>${lim.map(it=>`<tr><td>${isoToBE(it.d)}</td><td>${esc(it.no)}${isSale(it.no)?'':' <span class="chip down">ลด/เพิ่มหนี้</span>'}</td><td>${esc(shortName(custNameOf(it.code)))}</td><td class="n">${fmtQ(it.qty)} ${esc(r.unit)}</td><td class="n">${it.price.toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:4})}</td><td class="n">${fmt(it.amt)}</td></tr>`).join('')}</tbody></table>${ls.length>60?`<div class="det-more">แสดง 60 รายการล่าสุด จาก ${ls.length} รายการ</div>`:''}`;
+      const sl = r.soLines.slice().sort((a,b)=>a.d<b.d?1:-1);
+      const soHTML = sl.length ? `<div style="font-weight:bold;margin:2px 0 3px;color:#13294b">ใบสั่งขาย (SO) ${sl.length} รายการ</div><table class="det-t" style="margin-bottom:8px"><thead><tr><th>วันที่ SO</th><th>เลขที่ SO</th><th>PO ลูกค้า</th><th>ลูกค้า</th><th>จำนวนสั่ง</th><th>ราคา/หน่วย</th><th>สถานะ</th><th>ส่งด้วยใบส่งของ</th></tr></thead><tbody>${sl.slice(0,40).map(x=>`<tr><td>${isoToBE(x.d)}</td><td>${esc(x.so)}</td><td>${esc(x.po)}</td><td>${esc(shortName(custNameOf(x.code)))}</td><td class="n">${fmtQ(x.qty)} ${esc(x.unit)}</td><td class="n">${x.price!==null?x.price.toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:4}):'-'}</td><td>${soStatus(x.st)}</td><td style="font-size:11px">${esc(x.inv.join(', '))||'-'}</td></tr>`).join('')}</tbody></table>${sl.length>40?`<div class="det-more">แสดง 40 SO ล่าสุด จาก ${sl.length}</div>`:''}` : '';
+      if (!ls.length) return soHTML + '<div class="muted">ยังไม่มีการส่งของในช่วงนี้</div>';
+      return soHTML + `<div style="font-weight:bold;margin:2px 0 3px;color:#13294b">การส่งของ (ใบส่งของ/ใบกำกับ) ${ls.length} รายการ</div><table class="det-t"><thead><tr><th>วันที่</th><th>เลขที่บิล</th><th>ลูกค้า</th><th>จำนวน</th><th>ราคา/หน่วย</th><th>ยอดเงิน</th></tr></thead><tbody>${lim.map(it=>`<tr><td>${isoToBE(it.d)}</td><td>${esc(it.no)}${isSale(it.no)?'':' <span class="chip down">ลด/เพิ่มหนี้</span>'}</td><td>${esc(shortName(custNameOf(it.code)))}</td><td class="n">${fmtQ(it.qty)} ${esc(r.unit)}</td><td class="n">${it.price.toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:4})}</td><td class="n">${fmt(it.amt)}</td></tr>`).join('')}</tbody></table>${ls.length>60?`<div class="det-more">แสดง 60 รายการล่าสุด จาก ${ls.length} รายการ</div>`:''}`;
     });
   }));
 }
@@ -839,7 +867,7 @@ function billsDetailHTML(code, from, to){
   if (!ds.length) return '<div class="muted">ไม่มีบิลในช่วงนี้</div>';
   const items = no => (DATA.itemsByNo && DATA.itemsByNo.get(no)) || [];
   return `<table class="det-t"><thead><tr><th>วันที่</th><th>เลขที่บิล / สินค้า</th><th>จำนวน</th><th>ราคา/หน่วย</th><th>ยอดก่อน VAT</th></tr></thead><tbody>${lim.map(d=>
-    `<tr class="bill"><td>${isoToBE(d.d)}</td><td>${esc(d.no)}${d.sale?'':' <span class="chip down">ลด/เพิ่มหนี้</span>'}${d.po?` <span class="muted" style="font-weight:normal">PO ${esc(d.po)}</span>`:''}</td><td></td><td></td><td class="n">${fmt(d.amt)}</td></tr>`
+    `<tr class="bill"><td>${isoToBE(d.d)}</td><td>${esc(d.no)}${d.sale?'':' <span class="chip down">ลด/เพิ่มหนี้</span>'}${d.po?` <span class="muted" style="font-weight:normal">PO ${esc(d.po)}</span>`:''}${(()=>{ const ss = DATA.soBySI && DATA.soBySI.get(d.no); if (!ss) return ''; const u = [...new Map(ss.map(x=>[x.so,x])).values()]; return ` <span class="muted" style="font-weight:normal">· จาก SO ${u.map(x=>esc(x.so)+(x.po?` (PO ${esc(x.po)})`:'')).join(', ')}</span>`; })()}</td><td></td><td></td><td class="n">${fmt(d.amt)}</td></tr>`
     + items(d.no).map(it=>`<tr><td></td><td class="it">${esc(it.pc)} · ${esc(pName(it.pc))}</td><td class="n">${fmtQ(it.qty)} ${esc(pUnit(it.pc))}</td><td class="n">${it.price.toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:4})}</td><td class="n">${fmt(it.amt)}</td></tr>`).join('')
   ).join('')}</tbody></table>${ds.length>40?`<div class="det-more">แสดง 40 บิลล่าสุด จาก ${ds.length} บิล</div>`:''}${!DATA.items?'<div class="det-more">⏳ กำลังโหลดรายการสินค้า...</div>':''}`;
 }
@@ -850,9 +878,13 @@ function prodCard(P){
   DATA.items.forEach(it=>{ if (it.code!==P.code || it.d<P.cf || it.d>P.ct) return;
     let g = m.get(it.pc); if (!g){ g={pc:it.pc, net:0, qty:0, bills:new Set(), lastD:'', lastP:0}; m.set(it.pc,g); }
     g.net+=it.amt; g.qty+=it.qty; if (isSale(it.no)){ g.bills.add(it.no); if (it.d>=g.lastD){ g.lastD=it.d; g.lastP=it.price; } } });
-  const rows = [...m.values()].sort((a,b)=>b.net-a.net), top = rows.slice(0,10);
+  const hasSO = !!(DATA.so && DATA.so.length);
+  (DATA.so||[]).forEach(x=>{ if (x.code!==P.code || x.d<P.cf || x.d>P.ct) return;
+    let g = m.get(x.pc); if (!g){ g={pc:x.pc, net:0, qty:0, bills:new Set(), lastD:'', lastP:0}; m.set(x.pc,g); }
+    g.sos = g.sos || new Set(); g.sos.add(x.so); if (x.price!==null && x.d>=(g.soD||'')){ g.soD = x.d; g.soP = x.price; } });
+  const rows = [...m.values()].sort((a,b)=>b.net-a.net || (b.sos?b.sos.size:0)-(a.sos?a.sos.size:0)), top = rows.slice(0,10);
   if (!rows.length) return `<div class="ex-card"><h5>สินค้าที่ลูกค้าสั่ง</h5><div class="muted">ไม่มีรายการสินค้าในช่วงนี้${DATA.items.length?'':' (ต้องอัป PCRSX1 ใหม่เพื่อให้มีข้อมูลสินค้า)'}</div></div>`;
-  return `<div class="ex-card"><h5>สินค้าที่ลูกค้าสั่ง <span>${rows.length} รายการ · เรียงตามยอดขาย</span></h5><table class="ct"><thead><tr><th style="text-align:left">สินค้า</th><th>ครั้ง</th><th>จำนวน</th><th>ราคาล่าสุด</th><th>ยอดขาย</th></tr></thead><tbody>${top.map(g=>`<tr><td class="nm" style="max-width:240px" title="${esc(g.pc+' '+pName(g.pc))}">${esc(pName(g.pc))}</td><td class="vv">${g.bills.size}</td><td class="vv">${fmtQ(g.qty)} ${esc(pUnit(g.pc))}</td><td class="vv">${g.lastP?g.lastP.toLocaleString('th-TH',{maximumFractionDigits:4}):'-'}</td><td class="vv"><b>${fmtI(g.net)}</b></td></tr>`).join('')}</tbody></table>${rows.length>10?`<div class="det-more">และอีก ${rows.length-10} รายการ</div>`:''}</div>`;
+  return `<div class="ex-card"><h5>สินค้าที่ลูกค้าสั่ง <span>${rows.length} รายการ · เรียงตามยอดขาย</span></h5><table class="ct"><thead><tr><th style="text-align:left">สินค้า</th>${hasSO?'<th>สั่ง (SO)</th>':''}<th>ส่ง (บิล)</th><th>จำนวนส่ง</th><th>ราคาล่าสุด</th><th>ยอดขาย</th></tr></thead><tbody>${top.map(g=>{ const lp = g.soP!==undefined && (g.soD||'')>=g.lastD ? g.soP : (g.lastP||g.soP||0); return `<tr><td class="nm" style="max-width:240px" title="${esc(g.pc+' '+pName(g.pc))}">${esc(pName(g.pc))}</td>${hasSO?`<td class="vv"><b>${g.sos?g.sos.size:'-'}</b></td>`:''}<td class="vv">${g.bills.size||'-'}</td><td class="vv">${g.qty?fmtQ(g.qty)+' '+esc(pUnit(g.pc)):'-'}</td><td class="vv">${lp?lp.toLocaleString('th-TH',{maximumFractionDigits:4}):'-'}</td><td class="vv"><b>${fmtI(g.net)}</b></td></tr>`; }).join('')}</tbody></table>${rows.length>10?`<div class="det-more">และอีก ${rows.length-10} รายการ</div>`:''}</div>`;
 }
 
 // ================= เปรียบเทียบรายเดือน =================
@@ -1139,9 +1171,14 @@ function exportExcel(){
   const wb = XLSX.utils.book_new();
   const fnRange = (a,b)=>`${isoToBE(a).replace(/\//g,'-')}_ถึง_${isoToBE(b).replace(/\//g,'-')}`;
   if (v.kind==='prod'){
-    const H = [{h:'ลำดับ',t:'ctr'},{h:'รหัสสินค้า',t:'txt'},{h:'ชื่อสินค้า',t:'txt'},{h:'จำนวน',t:'num'},{h:'หน่วย',t:'ctr'},{h:'จำนวนบิล',t:'int'},{h:'ลูกค้า',t:'int'},{h:'ราคาเฉลี่ย/หน่วย',t:'num'},{h:'ราคาล่าสุด',t:'num'},{h:'ขายล่าสุด',t:'ctr'},{h:'ยอดขาย (ก่อน VAT)',t:'numB'}];
-    const rows = v.rows.map((r,i)=>[i+1,r.key,r.name,r.qty,r.unit,r.nb,r.nc,r2(r.avg),r.lastP,isoToBE(r.lastD),r.net]);
-    XLSX.utils.book_append_sheet(wb, sheet(v.title, H, rows, [6,18,55,12,8,10,8,14,12,11,16], [10], 10), 'ยอดขายตามสินค้า');
+    const H = [{h:'ลำดับ',t:'ctr'},{h:'รหัสสินค้า',t:'txt'},{h:'ชื่อสินค้า',t:'txt'},{h:'สั่งผลิต (SO)',t:'int'},{h:'จำนวนสั่ง',t:'num'},{h:'ครั้งที่ส่ง (บิล)',t:'int'},{h:'จำนวนส่ง',t:'num'},{h:'หน่วย',t:'ctr'},{h:'ลูกค้า',t:'int'},{h:'ราคาเฉลี่ย/หน่วย',t:'num'},{h:'ราคาล่าสุด',t:'num'},{h:'ล่าสุด',t:'ctr'},{h:'ยอดขาย (ก่อน VAT)',t:'numB'}];
+    const rows = v.rows.map((r,i)=>[i+1,r.key,r.name,r.ns,r.soQty,r.nb,r.qty,r.unit,r.nc,r2(r.avg),r.priceNow,isoToBE(r.lastAny),r.net]);
+    XLSX.utils.book_append_sheet(wb, sheet(v.title, H, rows, [6,18,55,10,12,10,12,8,8,14,12,11,16], [12], 12), 'ยอดขายตามสินค้า');
+    if (v.soLines.length){
+      const HS = [{h:'ลำดับ',t:'ctr'},{h:'วันที่ SO',t:'ctr'},{h:'เลขที่ SO',t:'txt'},{h:'PO ลูกค้า',t:'txt'},{h:'รหัสลูกค้า',t:'txt'},{h:'ชื่อลูกค้า',t:'txt'},{h:'รหัสสินค้า',t:'txt'},{h:'ชื่อสินค้า',t:'txt'},{h:'จำนวนสั่ง',t:'num'},{h:'หน่วย',t:'ctr'},{h:'ราคา/หน่วย',t:'num'},{h:'สถานะ',t:'ctr'},{h:'จำนวนส่งแล้ว',t:'num'},{h:'ส่งด้วยใบส่งของ',t:'txt'}];
+      const sl = v.soLines.slice().sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:(a.so<b.so?-1:1));
+      XLSX.utils.book_append_sheet(wb, sheet('ใบสั่งขาย (SO)', HS, sl.map((x,i)=>[i+1,isoToBE(x.d),x.so,x.po,x.code,custNameOf(x.code),x.pc,pName(x.pc),x.qty,x.unit,x.price===null?'':x.price,soStatus(x.st),x.dqty,x.inv.join(', ')]), [6,11,12,16,16,36,18,46,12,8,12,12,12,30], [8,12], -1), 'ใบสั่งขาย SO');
+    }
     const H2 = [{h:'ลำดับ',t:'ctr'},{h:'วันที่',t:'ctr'},{h:'เลขที่',t:'txt'},{h:'รหัสลูกค้า',t:'txt'},{h:'ชื่อลูกค้า',t:'txt'},{h:'รหัสสินค้า',t:'txt'},{h:'ชื่อสินค้า',t:'txt'},{h:'จำนวน',t:'num'},{h:'หน่วย',t:'ctr'},{h:'ราคา/หน่วย',t:'num'},{h:'ยอดเงิน (ก่อน VAT)',t:'numB'}];
     const ls = v.lines.slice().sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:(a.no<b.no?-1:1));
     XLSX.utils.book_append_sheet(wb, sheet('รายการขายสินค้า', H2, ls.map((it,i)=>[i+1,isoToBE(it.d),it.no,it.code,custNameOf(it.code),it.pc,pName(it.pc),it.qty,pUnit(it.pc),it.price,it.amt]), [6,11,15,16,40,18,50,12,8,12,16], [10], -1), 'รายการขาย');
@@ -1218,11 +1255,13 @@ function parseUpload(text){
   const nl = text.indexOf('\n');
   const head = parseCSVLine(text.slice(0,nl).replace(/\r$/,'')).map(h=>h.trim().toLowerCase());
   let res;
-  if (head.includes('gcoor') && head.includes('prodamt')) res = parsePCRSX1(text, head);
+  if (head.includes('invcode') && head.includes('prodprice')) res = parsePSALEORD(text, head);
+  else if (head.includes('gcoor') && head.includes('prodamt')) res = parsePCRSX1(text, head);
   else if (head.includes('sdamtbfvat') && head.includes('coor')) res = parsePREFLI(text, head);
-  else throw new Error('ใช้ได้กับไฟล์ PCRSX1.CSV (ใบส่งของแยกตามลูกค้า) หรือ PREFLI02.CSV เท่านั้น');
-  if (!res.docs.length) throw new Error('ไม่พบเอกสารขายในไฟล์');
-  const ds = res.docs.map(d=>d[0]).sort();
+  else throw new Error('ใช้ได้กับไฟล์ PCRSX1.CSV (ใบส่งของแยกตามลูกค้า), PSALEORD.CSV (ใบสั่งขาย SO) หรือ PREFLI02.CSV เท่านั้น');
+  const base = res.so ? res.soItems : res.docs;
+  if (!base.length) throw new Error('ไม่พบเอกสารในไฟล์');
+  const ds = base.map(d=>d[0]).sort();
   res.headerRange = !!(res.from && res.to);
   if (!res.from) res.from = ds[0];
   if (!res.to) res.to = ds[ds.length-1];
@@ -1279,6 +1318,45 @@ function parsePCRSX1(text, head){
   res.items = res.items.filter(x=>!skipped.has(x[1]) && (x[5] || x[8]));
   return res;
 }
+// PSALEORD : รายงานใบสั่งขาย แสดงรายการสินค้า และใบส่งของ (SO → SI)
+function parsePSALEORD(text, head){
+  const ix = k => head.indexOf(k), nF = head.length, fromEnd = k => nF - ix(k);
+  const res = {kind:'PSALEORD (ใบสั่งขาย SO)', so:true, company:'', from:null, to:null, docs:[], soItems:[], cancelled:0};
+  const reDate = /^(\d{2})\/(\d{2})\/(\d{4})$/, iso = s => { const m = String(s||'').trim().match(reDate); return m ? `${m[3]}-${m[2]}-${m[1]}` : ''; };
+  const cancelled = new Set(); let lastIt = null;   // บรรทัดส่งของ (ระดับ 3) ผูกกับรายการสินค้าก่อนหน้า
+  text.split(/\r?\n/).slice(1).forEach(l=>{
+    if (!l) return;
+    const c = parseCSVLine(l), lv = c[c.length-2], msg = c[c.length-1] || '';
+    const g = k => c[c.length - fromEnd(k)];
+    if (lv==='0'){ if (!res.soItems.length && (/บริษัท/.test(msg) || /ตั้งแต่/.test(msg))) readHeadMsg(msg, res); return; }
+    const so = (c[ix('code')]||'').trim(); if (!so) return;
+    if (lv==='1'){ if (/^C/i.test((c[ix('ab')]||'').trim())){ if (!cancelled.has(so)){ cancelled.add(so); res.cancelled++; } } return; }
+    if (cancelled.has(so)) return;
+    const run = (c[ix('run')]||'').trim();
+    if (lv==='2'){
+      if (!run || run==='0' || !(c[ix('prodcode')]||'').trim()) return;   // บรรทัดต่อของรายการเดิม
+      lastIt = null;
+      const st = (c[ix('ab')]||'').trim(); if (/^C/i.test(st)) return;     // รายการที่ยกเลิก
+      const d = iso(c[ix('date')]); if (!d) return;
+      let qty, unit, price;
+      if (c.length >= nF){ qty = parseFloat(g('qty'))||0; unit = (g('unit')||'').trim(); price = parseFloat(g('prodprice')); }
+      else { qty = parseFloat(g('stdqty'))||0; unit = (g('stdunit')||'').trim(); price = NaN; }   // บรรทัดที่ชื่อสินค้ามี " ทำให้ช่องกลางเลื่อน
+      const extra = Math.max(0, c.length - nF);
+      const pname = c.slice(ix('prodname'), ix('prodname')+1+extra).join(',').replace(/"/g,'').replace(/\s+/g,' ').trim();
+      const it = [d, so, (c[ix('refno')]||'').trim(), (c[ix('coorcode')]||'').trim(), (c[ix('prodcode')]||'').trim(), pname,
+                  qty, unit, isNaN(price) ? '' : price, st, [], 0];
+      lastIt = it; res.soItems.push(it); return;
+    }
+    if (lv==='3'){
+      const it = lastIt, inv = (g('invcode')||'').trim(); if (!it || it[1]!==so || !inv) return;
+      if (!it[10].includes(inv)) it[10].push(inv);
+      it[11] += parseFloat(g('invqty'))||0;
+      if (it[8]==='') { const pr = parseFloat(g('invprice')); if (pr) it[8] = pr; }
+    }
+  });
+  res.soItems.forEach(it=>{ it[10] = it[10].join(','); it[11] = Math.round(it[11]*1000)/1000; });
+  return res;
+}
 function parsePREFLI(text, head){
   const ix = k => head.indexOf(k);
   const I = {date:ix('date'),no:ix('no'),stat:ix('stat'),coor:ix('coor'),name:ix('name'),emp:ix('qcempl'),empn:ix('qnempl'),
@@ -1309,14 +1387,36 @@ function parsePREFLI(text, head){
 $('file').onchange = e => {
   const f = e.target.files[0]; $('file').value=''; if (!f) return;
   const rd = new FileReader();
+  const isOld = /\.json$/i.test(f.name);
   rd.onload = ev => {
-    try { PENDING = parseUpload(decode(ev.target.result)); PENDING.fileName = f.name; showConfirm(); }
+    try { PENDING = isOld ? parseOldPack(new TextDecoder('utf-8').decode(ev.target.result)) : parseUpload(decode(ev.target.result)); PENDING.fileName = f.name; showConfirm(); }
     catch(err){ alert('อ่านไฟล์ไม่ได้: ' + err.message); }
   };
   rd.readAsArrayBuffer(f);
 };
+// ไฟล์ข้อมูลเก่าที่แปลงจาก Backup Autoflight (2555–2559) — มีทั้งบิล รายการสินค้า และ SO ในไฟล์เดียว
+function parseOldPack(text){
+  const j = JSON.parse(text);
+  if (j.type !== 'vpack-sales-old' || !Array.isArray(j.docs)) throw new Error('ไม่ใช่ไฟล์ข้อมูลเก่าของระบบนี้');
+  return {kind:'ข้อมูลเก่าจาก Backup Autoflight (บิล + สินค้า + SO)', docs:j.docs, items:j.items||[], soItems:j.so||[], oldPack:true,
+          from:j.from, to:j.to, headerRange:true, cancelled:0, company:''};
+}
 function showConfirm(){
   const P = PENDING;
+  if (P.so){
+    const old = (DATA && DATA.so ? DATA.so : []).filter(x=>x.d>=P.from && x.d<=P.to);
+    const nSO = a => new Set(a.map(x=>x.so||x[1])).size;
+    $('modal').innerHTML = `<h3>⬆ ยืนยันอัปเดตข้อมูลใบสั่งขาย (SO)</h3>
+      <div>ไฟล์: <b>${esc(P.fileName)}</b> · ${esc(P.kind)}</div>
+      <div>ช่วงวันที่ในไฟล์: <b>${isoToBE(P.from)} ถึง ${isoToBE(P.to)}</b></div>
+      <table style="margin-top:8px"><tr><th></th><th>จำนวน SO</th><th>รายการสินค้า</th></tr>
+        <tr><td>ข้อมูล SO เดิมในช่วงนี้ (จะถูกแทนที่)</td><td class="n">${nSO(old).toLocaleString()}</td><td class="n">${old.length.toLocaleString()}</td></tr>
+        <tr><td><b>ข้อมูลใหม่จากไฟล์</b></td><td class="n"><b>${nSO(P.soItems).toLocaleString()}</b></td><td class="n"><b>${P.soItems.length.toLocaleString()}</b></td></tr></table>
+      <div class="info">ไม่นับ SO ที่ยกเลิก ${P.cancelled} ใบ · ไม่กระทบข้อมูลยอดขาย (ใบส่งของ) · ข้อมูล SO นอกช่วงวันที่นี้จะไม่ถูกแตะต้อง</div>
+      ${old.length && P.soItems.length < old.length*0.9 ? '<div class="warn">⚠ ไฟล์ใหม่มีรายการ<b>น้อยกว่า</b>ข้อมูลเดิมในช่วงเดียวกันมาก — ตรวจให้แน่ใจว่า export ลูกค้าทั้งหมด</div>' : ''}
+      <div class="act"><button class="btn line" onclick="closeModal()">ยกเลิก</button><button class="btn green" id="btnConfirm" onclick="doUpload()">ยืนยันอัปเดต</button></div>`;
+    $('modalBg').classList.remove('hidden'); return;
+  }
   const newSum = r2(P.docs.reduce((s,d)=>s+d[6],0));
   const old = (DATA ? DATA.docs : []).filter(d=>d.d>=P.from && d.d<=P.to);
   const oldSum = r2(old.reduce((s,d)=>s+d.amt,0));
@@ -1332,7 +1432,7 @@ function showConfirm(){
       <tr><td>ข้อมูลเดิมในช่วงนี้ (จะถูกแทนที่)</td><td class="n">${old.length.toLocaleString()}</td><td class="n">${fmt0(oldSum)}</td></tr>
       <tr><td><b>ข้อมูลใหม่จากไฟล์</b></td><td class="n"><b>${P.docs.length.toLocaleString()}</b></td><td class="n"><b>${fmt0(newSum)}</b></td></tr>
     </table>
-    <div class="info">${P.cancelled?`ไม่นับใบที่ยกเลิก ${P.cancelled} ใบ · `:''}มีใบลด/เพิ่มหนี้ ${P.docs.filter(d=>!isSale(d[1])).length} ใบ · ${P.items&&P.items.length?`รายการสินค้า ${P.items.length.toLocaleString()} บรรทัด`:'ไม่มีรายการสินค้าในไฟล์นี้'} · ข้อมูลนอกช่วงวันที่นี้จะไม่ถูกแตะต้อง</div>
+    <div class="info">${P.oldPack?`ใบสั่งขาย SO ${new Set(P.soItems.map(x=>x[1])).size.toLocaleString()} ใบ (${P.soItems.length.toLocaleString()} บรรทัด) · `:''}${P.cancelled?`ไม่นับใบที่ยกเลิก ${P.cancelled} ใบ · `:''}มีใบลด/เพิ่มหนี้ ${P.docs.filter(d=>!isSale(d[1])).length} ใบ · ${P.items&&P.items.length?`รายการสินค้า ${P.items.length.toLocaleString()} บรรทัด`:'ไม่มีรายการสินค้าในไฟล์นี้'} · ข้อมูลนอกช่วงวันที่นี้จะไม่ถูกแตะต้อง</div>
     ${warn}
     <div class="act"><button class="btn line" onclick="closeModal()">ยกเลิก</button><button class="btn green" id="btnConfirm" onclick="doUpload()">ยืนยันอัปเดต</button></div>`;
   $('modalBg').classList.remove('hidden');
@@ -1361,6 +1461,19 @@ async function savePin(){
 async function doUpload(){
   const P = PENDING; if (!P) return;
   $('btnConfirm').disabled = true; $('btnConfirm').textContent = '⏳ กำลังบันทึก...';
+  if (P.so){
+    try{
+      let added = 0; const CS = 3000;
+      for (let i=0; i<P.soItems.length; i+=CS){
+        $('btnConfirm').textContent = `⏳ บันทึก SO ${Math.min(i+CS,P.soItems.length).toLocaleString()} / ${P.soItems.length.toLocaleString()}`;
+        const x = await rpc('sr_upload_so', {p_pin:PIN, p_from:P.from, p_to:P.to, p_replace: i===0, p_items:P.soItems.slice(i,i+CS)});
+        added += x.added;
+      }
+      closeModal(); await loadItems(); render();
+      alert(`✔ อัปเดตใบสั่งขาย (SO) เรียบร้อย\nรายการสินค้าใน SO ${added.toLocaleString()} บรรทัด (${new Set(P.soItems.map(x=>x[1])).size.toLocaleString()} ใบ)`);
+    }catch(err){ alert('อัปเดตไม่สำเร็จ: ' + err.message); $('btnConfirm').disabled = false; $('btnConfirm').textContent = 'ยืนยันอัปเดต'; }
+    return;
+  }
   try{
     // ส่งทีละก้อน (ไฟล์ใหญ่จะได้ไม่ค้าง) ก้อนแรกล้างข้อมูลเดิมในช่วงวันที่ก่อน
     const CH = 1500, r = {removed:0, added:0, total:0};
@@ -1378,12 +1491,20 @@ async function doUpload(){
         itemsAdded += x.added;
       }
     }
+    if (P.oldPack && P.soItems.length){
+      const CS = 3000; r.soAdded = 0;
+      for (let i=0; i<P.soItems.length; i+=CS){
+        $('btnConfirm').textContent = `⏳ บันทึก SO ${Math.min(i+CS,P.soItems.length).toLocaleString()} / ${P.soItems.length.toLocaleString()}`;
+        const x = await rpc('sr_upload_so', {p_pin:PIN, p_from:P.from, p_to:P.to, p_replace: i===0, p_items:P.soItems.slice(i,i+CS)});
+        r.soAdded += x.added;
+      }
+    }
     r.itemsAdded = itemsAdded;
     closeModal();
     $('loading').classList.remove('hidden');
     applyData(await api({action:'data', pin:PIN}));
     loadItems();
-    alert(`✔ อัปเดตเรียบร้อย\nลบข้อมูลเดิม ${r.removed.toLocaleString()} บิล · เพิ่มใหม่ ${r.added.toLocaleString()} บิล\nรวมในฐานข้อมูล ${r.total.toLocaleString()} บิล` + (r.itemsAdded!==null ? `\nรายการสินค้า ${r.itemsAdded.toLocaleString()} บรรทัด` : '\n(ไฟล์นี้ไม่มีรายการสินค้า — ข้อมูลสินค้าเดิมไม่ถูกแตะ)'));
+    alert(`✔ อัปเดตเรียบร้อย\nลบข้อมูลเดิม ${r.removed.toLocaleString()} บิล · เพิ่มใหม่ ${r.added.toLocaleString()} บิล\nรวมในฐานข้อมูล ${r.total.toLocaleString()} บิล` + (r.itemsAdded!==null ? `\nรายการสินค้า ${r.itemsAdded.toLocaleString()} บรรทัด` : '\n(ไฟล์นี้ไม่มีรายการสินค้า — ข้อมูลสินค้าเดิมไม่ถูกแตะ)') + (r.soAdded ? `\nใบสั่งขาย SO ${r.soAdded.toLocaleString()} บรรทัด` : ''));
   }catch(err){
     alert('อัปเดตไม่สำเร็จ: ' + err.message);
     $('btnConfirm').disabled = false; $('btnConfirm').textContent = 'ยืนยันอัปเดต';
@@ -1552,13 +1673,18 @@ function custProfile(code, cf, ct, pf, pt){
   return {code, name: mine.length ? mine[mine.length-1].name : code, empn: lastSale ? lastSale.empn : '-',
           credit: lastSale && lastSale.due ? Math.max(0, daysBetween(lastSale.d, lastSale.due)-1) : 0,
           firstD: mine.length ? mine[0].d : '', lastD: lastSale ? lastSale.d : '',
-          cf, ct, cur: span(cf,ct), prev: pf ? span(pf,pt) : null};
+          cf, ct, pf, pt, cur: span(cf,ct), prev: pf ? span(pf,pt) : null};
 }
 const pctTxtB = (c,p) => p ? `${c>=p?'<b class="up">เพิ่มขึ้น':'<b class="down">ลดลง'} ${Math.abs((c-p)/Math.abs(p)*100).toFixed(1)}%</b>` : '';
 function singleInsights(P, curLab, prevLab, monthsTotal){
   const c = P.cur, p = P.prev, out = [];
   out.push(`ยอดขาย${curLab} <b>${fmt0(c.net)}</b> บาท` + (p ? ` ${p.net?pctTxtB(c.net,p.net):''} เทียบ${prevLab} (${fmt0(p.net)})` : ''));
   out.push(`จำนวน <b>${c.bills} บิล</b>${p?` (${prevLab} ${p.bills} บิล)`:''} · ยอดเฉลี่ยต่อบิล <b>${c.bills?fmtI(c.net/c.bills):'-'}</b>${p&&p.bills?` (${prevLab} ${fmtI(p.net/p.bills)})`:''}`);
+  if (DATA.so && DATA.so.length){
+    const nso = (a,b) => new Set(DATA.so.filter(x=>x.code===P.code && x.d>=a && x.d<=b).map(x=>x.so)).size;
+    const sc = nso(P.cf, P.ct), sp = p ? nso(P.pf, P.pt) : null;
+    out.splice(1, 0, `สั่งผลิต (SO) <b>${sc} ครั้ง</b>${p?` (${prevLab} ${sp} ครั้ง)`:''} · ส่งของ ${c.bills} บิล`);
+  }
   if (monthsTotal) out.push(`มีการสั่งซื้อ <b>${c.months} จาก ${monthsTotal} เดือน</b>${p?` (${prevLab} ${p.months} เดือน)`:''}`);
   if (c.rank) out.push(`เป็นลูกค้า<b>อันดับที่ ${c.rank}</b> จาก ${c.nCust} ราย คิดเป็น <b>${c.share.toFixed(1)}%</b> ของยอดขายทั้งบริษัท${p&&p.rank?` (${prevLab} อันดับ ${p.rank}, ${p.share.toFixed(1)}%)`:''}`);
   if (P.lastD){ const dd = daysBetween(P.lastD, DATA.maxD)-1; out.push(`สั่งซื้อล่าสุด <b>${isoToBE(P.lastD)}</b>${dd>0?` (${dd} วันก่อนวันที่ข้อมูลล่าสุด)`:''}`); }
