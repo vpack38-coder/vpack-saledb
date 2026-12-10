@@ -405,6 +405,12 @@
           <option value="key">รหัส / ลำดับเวลา</option>
           <option value="name">ชื่อ ก-ฮ</option>
         </select>
+        <span id="soModeWrap" class="hidden" style="margin-left:10px">ช่องสั่งผลิต (SO)
+          <select id="soMode" onchange="try{localStorage.setItem('vpack_sales_somode',this.value)}catch(e){}; render()" title="SO ที่เปิดเดือนก่อนแต่ส่งของงวดนี้ จะนับต่างกันตามตัวเลือก">
+            <option value="ship">นับ SO ของบิลที่ส่งในงวดนี้</option>
+            <option value="open">นับ SO ที่เปิดในงวดนี้</option>
+            <option value="hide">ไม่แสดงช่อง SO</option>
+          </select></span>
       </div>
       <div id="secSum" style="overflow-x:auto"><table><thead id="thead"></thead><tbody id="tbody"></tbody><tfoot id="tfoot"></tfoot></table></div>
       <div id="secCmp" class="hidden" style="overflow-x:auto"><table id="tblCmp"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
@@ -432,6 +438,7 @@ const TH_M = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','ม�
 const TH_MF = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
 const PIN_KEY = 'vpack_sales_pin';
 let PIN = '', ROLE = '', DATA = null, VIEW = null, PENDING = null;
+document.addEventListener('DOMContentLoaded',()=>{ try{ const v=localStorage.getItem('vpack_sales_somode'); if (v && $('soMode')) $('soMode').value=v; }catch(e){} });
 
 // ---------- helpers ----------
 const fmt  = n => (Math.abs(n)<0.005 ? '-' : n.toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2}));
@@ -516,7 +523,7 @@ async function loadItems(){
     DATA.soUpdatedAt = k.updatedAt;
     DATA.soBySI = new Map(); DATA.so.forEach(x=>x.inv.forEach(si=>{ (DATA.soBySI.get(si) || DATA.soBySI.set(si, []).get(si)).push(x); }));
   }catch(err){ DATA.soErr = err.message; }
-  if (TAB==='prod' || document.body.classList.contains('pv')) render();
+  if (TAB!=='dash' || document.body.classList.contains('pv')) render();
 }
 const soStatus = st => st==='P' ? 'ส่งครบ' : st==='1' ? 'ยังส่งไม่ครบ' : st==='L' ? 'ปิดรายการ' : st;
 const pName = pc => (DATA.prod && DATA.prod[pc] ? DATA.prod[pc][0] : pc);
@@ -678,6 +685,7 @@ function buildView(){
   const CD = applyCust(DATA.docs), cust = getCust();
   const docs = CD.filter(d=>d.d>=R.from && d.d<=R.to);
   const gb = $('groupBy').value;
+  $('soModeWrap').classList.toggle('hidden', !(gb==='cust' && DATA.so && DATA.so.length));
   const map = new Map();
   docs.forEach(d=>{
     let k, name;
@@ -695,10 +703,13 @@ function buildView(){
   let cols;
   if (gb==='cust'){
     cols = [{h:'รหัสลูกค้า',k:'key',t:'code',w:18,m:false},{h:'ชื่อลูกค้า',k:'name',t:'name',w:50},{h:'เครดิต (วัน)',k:'credit',t:'int',w:10,nosum:true,m:false}];
-    if (DATA.so && DATA.so.length){
-      const so = new Map(); DATA.so.forEach(x=>{ if (x.d>=R.from && x.d<=R.to){ (so.get(x.code) || so.set(x.code,new Set()).get(x.code)).add(x.so); } });
+    const soMode = $('soMode').value;
+    if (DATA.so && DATA.so.length && soMode!=='hide'){
+      const so = new Map(), add = (c,n) => (so.get(c) || so.set(c,new Set()).get(c)).add(n);
+      if (soMode==='open') DATA.so.forEach(x=>{ if (x.d>=R.from && x.d<=R.to) add(x.code, x.so); });
+      else docs.forEach(d=>{ if (!d.sale) return; const ss = DATA.soBySI && DATA.soBySI.get(d.no); if (ss) ss.forEach(x=>add(d.code, x.so)); });
       rows.forEach(r=>{ r.nso = so.has(r.key) ? so.get(r.key).size : 0; });
-      cols.push({h:'สั่งผลิต (SO)',k:'nso',t:'int',w:10,m:false});
+      cols.push({h: soMode==='open' ? 'SO ที่เปิด (งวดนี้)' : 'สั่งผลิต (SO)', k:'nso', t:'int', w:10, m:false});
     }
     cols.push({h:'ครั้งที่ส่ง (บิล)',k:'bills',t:'int',w:10,m:false});
   }
@@ -1398,7 +1409,7 @@ $('file').onchange = e => {
 function parseOldPack(text){
   const j = JSON.parse(text);
   if (j.type !== 'vpack-sales-old' || !Array.isArray(j.docs)) throw new Error('ไม่ใช่ไฟล์ข้อมูลเก่าของระบบนี้');
-  return {kind:'ข้อมูลเก่าจาก Backup Autoflight (บิล + สินค้า + SO)', docs:j.docs, items:j.items||[], soItems:j.so||[], oldPack:true,
+  return {kind:'ข้อมูลเก่าจาก Backup Autoflight (บิล + สินค้า + SO)', docs:j.docs, items:j.items||[], soItems:(j.so||[]).map(x=>{ const y=x.slice(); if (Array.isArray(y[10])) y[10]=y[10].join(','); return y; }), oldPack:true,
           from:j.from, to:j.to, headerRange:true, cancelled:0, company:''};
 }
 function showConfirm(){
