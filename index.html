@@ -1333,16 +1333,22 @@ function renderExec(){
   if (E.mCur[bestI]>0) ins.push(`เดือนที่ยอดสูงสุดในรอบ 12 เดือน: <b>${ymLabelF(E.months[bestI])}</b> (${fmt0(E.mCur[bestI])})`);
   const mv = (list, up) => list.length ? `<div class="mv">${list.map(c=>`<div class="nm" title="${esc(c.name)}">${esc(shortName(c.name))}</div><div class="vv">${fmtI(c.net)}</div><div class="vv ${up?'up':'down'}">${up?'+':''}${fmtI(c.diff)}${c.prev?` <small>(${up?'+':''}${((c.diff)/Math.abs(c.prev)*100).toFixed(0)}%)</small>`:' <small>(ใหม่)</small>'}</div>`).join('')}</div>` : '<div class="muted">ไม่มีข้อมูล</div>';
   const period = `${isoToBE(E.from)} – ${isoToBE(E.to)}`;
+  const SC = singleCustCode(), PF = SC ? custProfile(SC, E.from, E.effTo, E.hasPrev?E.pf:null, E.pt) : null;
+  if (SC){
+    ins.length = 0; singleInsights(PF, 'งวดนี้', 'ช่วงเดียวกันปีก่อน', 0).forEach(x=>ins.push(x));
+    if (E.ytdP) ins.splice(1,0,`ยอดสะสมตั้งแต่ต้นปี ${+E.effTo.slice(0,4)+543} <b>${fmt0(E.ytd)}</b> บาท ${pctTxtB(E.ytd,E.ytdP)} เทียบปีก่อน`);
+  }
   $('execPaper').innerHTML = `
     <div class="ex-head">
-      <div><div class="k">EXECUTIVE SUMMARY · SALES</div><div class="t">สรุปยอดขายสำหรับผู้บริหาร</div><div class="c">${esc(DATA.company || 'บริษัท วี แพค การพิมพ์และบรรจุภัณฑ์ จำกัด')}</div></div>
-      <div class="r"><b>งวด ${period}</b>${E.cust.label?esc(E.cust.label)+'<br>':''}ข้อมูล ณ ${isoToBE(DATA.maxD)} · ยอดก่อน VAT</div>
+      <div><div class="k">EXECUTIVE SUMMARY · ${SC?'CUSTOMER':'SALES'}</div><div class="t">${SC?'สรุปยอดขายลูกค้า: '+esc(shortName(PF.name)):'สรุปยอดขายสำหรับผู้บริหาร'}</div><div class="c">${SC?esc(PF.code)+' · '+esc(PF.name):esc(DATA.company || 'บริษัท วี แพค การพิมพ์และบรรจุภัณฑ์ จำกัด')}</div></div>
+      <div class="r"><b>งวด ${period}</b>${!SC&&E.cust.label?esc(E.cust.label)+'<br>':''}ข้อมูล ณ ${isoToBE(DATA.maxD)} · ยอดก่อน VAT</div>
     </div>
     <div class="ex-body">
       <div class="ex-kpis">
         <div class="ex-kpi"><div class="l">ยอดขายสุทธิงวดนี้</div><div class="v">${fmtI(E.net)}</div><div class="s">${chipH(E.net,E.netP)} ปีก่อน ${E.netP===null?'-':fmtI(E.netP)}</div></div>
         <div class="ex-kpi" style="border-left-color:#0f766e"><div class="l">ยอดสะสมต้นปี ${+E.effTo.slice(0,4)+543} (ถึง ${cut.slice(0,5)})</div><div class="v">${fmtI(E.ytd)}</div><div class="s">${chipH(E.ytd,E.ytdP)} ปีก่อน ${E.ytdP===null?'-':fmtI(E.ytdP)}</div></div>
-        <div class="ex-kpi" style="border-left-color:#7c3aed"><div class="l">จำนวนลูกค้าที่มียอด</div><div class="v">${E.nCust.toLocaleString()} ราย</div><div class="s">${chipH(E.nCust,E.nCustP)} ปีก่อน ${E.nCustP===null?'-':E.nCustP+' ราย'}</div></div>
+        ${SC ? `<div class="ex-kpi" style="border-left-color:#7c3aed"><div class="l">อันดับในลูกค้าทั้งหมด</div><div class="v">${PF.cur.rank?'อันดับ '+PF.cur.rank:'-'}</div><div class="s">จาก ${PF.cur.nCust} ราย · ${PF.cur.share.toFixed(1)}% ของยอดบริษัท</div></div>`
+             : `<div class="ex-kpi" style="border-left-color:#7c3aed"><div class="l">จำนวนลูกค้าที่มียอด</div><div class="v">${E.nCust.toLocaleString()} ราย</div><div class="s">${chipH(E.nCust,E.nCustP)} ปีก่อน ${E.nCustP===null?'-':E.nCustP+' ราย'}</div></div>`}
         <div class="ex-kpi" style="border-left-color:#c2410c"><div class="l">จำนวนบิล</div><div class="v">${E.bills.toLocaleString()} บิล</div><div class="s">${chipH(E.bills,E.billsP)} ปีก่อน ${E.billsP===null?'-':E.billsP+' บิล'}</div></div>
         <div class="ex-kpi" style="border-left-color:#64748b"><div class="l">ยอดเฉลี่ยต่อบิล</div><div class="v">${E.bills?fmtI(E.net/E.bills):'-'}</div><div class="s">${E.billsP&&E.netP!==null?chipH(E.net/E.bills||0,E.netP/E.billsP)+' ปีก่อน '+fmtI(E.netP/E.billsP):'&nbsp;'}</div></div>
       </div>
@@ -1352,19 +1358,85 @@ function renderExec(){
       </div>
       <div class="ex-row r2">
         <div class="ex-card"><h5>ยอดขายรายปี <span><i style="display:inline-block;width:10px;height:7px;background:#2a78d6;border-radius:2px"></i> ทั้งปี &nbsp; <i style="display:inline-block;width:12px;border-top:2px dashed #8a95a5;vertical-align:middle"></i> ม.ค.–${cut.slice(0,5)}</span></h5><div id="exY"></div></div>
-        <div class="ex-card"><h5>ลูกค้ายอดสูงสุด 10 อันดับ <span>งวดนี้ · % ของยอดขาย</span></h5>${hbars(E.custs, E.net, 10)}</div>
+        ${SC ? custInfoCard(PF) : `<div class="ex-card"><h5>ลูกค้ายอดสูงสุด 10 อันดับ <span>งวดนี้ · % ของยอดขาย</span></h5>${hbars(E.custs, E.net, 10)}</div>`}
       </div>
-      <div class="ex-row r3">
+      ${SC ? `<div class="ex-row" style="grid-template-columns:1fr">${lastBillsCard(PF,'บิลในงวดนี้')}</div>` : `<div class="ex-row r3">
         <div class="ex-card"><h5>ลูกค้ายอดเพิ่มขึ้นมากที่สุด <span>เทียบช่วงเดียวกันปีก่อน</span></h5>${E.hasPrev?mv(E.ups,true):'<div class="muted">ไม่มีข้อมูลปีก่อน</div>'}</div>
         <div class="ex-card"><h5>ลูกค้ายอดลดลงมากที่สุด <span>เทียบช่วงเดียวกันปีก่อน</span></h5>${E.hasPrev?mv(E.downs,false):'<div class="muted">ไม่มีข้อมูลปีก่อน</div>'}</div>
         <div class="ex-card"><h5>ยอดขายตามพนักงานขาย <span>งวดนี้</span></h5>${hbars(E.emps, E.net, 6)}</div>
-      </div>
+      </div>`}
     </div>
     <div class="ex-foot"><span>ยอดขายสุทธิก่อน VAT รวมใบลด/เพิ่มหนี้ ไม่รวมใบที่ยกเลิก${E.hasPrev?` · ช่วงเทียบปีก่อน ${isoToBE(E.pf)} – ${isoToBE(E.pt)}`:''}</span><span>พิมพ์เมื่อ ${nowBE()} · V-pack</span></div>`;
   barChart($('exM'), E.months.map(ymShort), E.mCur, E.mPrev, ()=>'', 190);
   const Y = E.yearly;
   barChart($('exY'), Y.years.map(y=>String(y+543)+(y===Y.curY&&Y.partial?'*':'')), Y.full, Y.ytd, ()=>'', 170);
 }
+// ================= Dashboard กรณีเลือกลูกค้ารายเดียว =================
+function singleCustCode(){
+  const set = new Set(applyCust(DATA.docs).map(d=>d.code));
+  return (getCust().mode!=='all' && set.size===1) ? [...set][0] : null;
+}
+// สรุปลูกค้า 1 ราย: ช่วงปัจจุบัน [cf,ct] เทียบช่วงก่อน [pf,pt] (pf=null ถ้าไม่มี) + อันดับเทียบลูกค้าทั้งหมด
+function custProfile(code, cf, ct, pf, pt){
+  const all = DATA.docs, mine = all.filter(d=>d.code===code);
+  const span = (a,b) => {
+    const ds = mine.filter(d=>d.d>=a && d.d<=b);
+    const net = r2(ds.reduce((s,d)=>s+d.amt,0)), sale = ds.filter(d=>d.sale);
+    const tot = {}; all.forEach(d=>{ if (d.d>=a && d.d<=b) tot[d.code]=(tot[d.code]||0)+d.amt; });
+    const ranked = Object.entries(tot).filter(x=>x[1]>0.005).sort((x,y)=>y[1]-x[1]);
+    const companyNet = r2(Object.values(tot).reduce((s,v)=>s+v,0));
+    const rank = ranked.findIndex(x=>x[0]===code);
+    return {net, bills:sale.length, adj:r2(ds.filter(d=>!d.sale).reduce((s,d)=>s+d.amt,0)),
+            months:new Set(ds.map(d=>d.d.slice(0,7))).size, docs:ds, rank: rank<0?null:rank+1, nCust:ranked.length,
+            share: companyNet ? net/companyNet*100 : 0};
+  };
+  const lastSale = mine.filter(d=>d.sale).slice(-1)[0];
+  return {code, name: mine.length ? mine[mine.length-1].name : code, empn: lastSale ? lastSale.empn : '-',
+          credit: lastSale && lastSale.due ? Math.max(0, daysBetween(lastSale.d, lastSale.due)-1) : 0,
+          firstD: mine.length ? mine[0].d : '', lastD: lastSale ? lastSale.d : '',
+          cur: span(cf,ct), prev: pf ? span(pf,pt) : null};
+}
+const pctTxtB = (c,p) => p ? `${c>=p?'<b class="up">เพิ่มขึ้น':'<b class="down">ลดลง'} ${Math.abs((c-p)/Math.abs(p)*100).toFixed(1)}%</b>` : '';
+function singleInsights(P, curLab, prevLab, monthsTotal){
+  const c = P.cur, p = P.prev, out = [];
+  out.push(`ยอดขาย${curLab} <b>${fmt0(c.net)}</b> บาท` + (p ? ` ${p.net?pctTxtB(c.net,p.net):''} เทียบ${prevLab} (${fmt0(p.net)})` : ''));
+  out.push(`จำนวน <b>${c.bills} บิล</b>${p?` (${prevLab} ${p.bills} บิล)`:''} · ยอดเฉลี่ยต่อบิล <b>${c.bills?fmtI(c.net/c.bills):'-'}</b>${p&&p.bills?` (${prevLab} ${fmtI(p.net/p.bills)})`:''}`);
+  if (monthsTotal) out.push(`มีการสั่งซื้อ <b>${c.months} จาก ${monthsTotal} เดือน</b>${p?` (${prevLab} ${p.months} เดือน)`:''}`);
+  if (c.rank) out.push(`เป็นลูกค้า<b>อันดับที่ ${c.rank}</b> จาก ${c.nCust} ราย คิดเป็น <b>${c.share.toFixed(1)}%</b> ของยอดขายทั้งบริษัท${p&&p.rank?` (${prevLab} อันดับ ${p.rank}, ${p.share.toFixed(1)}%)`:''}`);
+  if (P.lastD){ const dd = daysBetween(P.lastD, DATA.maxD)-1; out.push(`สั่งซื้อล่าสุด <b>${isoToBE(P.lastD)}</b>${dd>0?` (${dd} วันก่อนวันที่ข้อมูลล่าสุด)`:''}`); }
+  if (Math.abs(c.adj)>0.005) out.push(`มีใบลด/เพิ่มหนี้${curLab} <b class="down">${fmt0(c.adj)}</b> บาท`);
+  return out;
+}
+function custInfoCard(P){
+  const c = P.cur, p = P.prev;
+  const row = (k,v) => `<div style="color:#6b7685;white-space:nowrap">${k}</div><div><b>${v}</b></div>`;
+  return `<div class="ex-card"><h5>ข้อมูลลูกค้า</h5><div style="display:grid;grid-template-columns:auto 1fr;gap:3px 14px;font-size:.96em">
+    ${row('รหัสลูกค้า', esc(P.code))}${row('ชื่อลูกค้า', esc(P.name))}
+    ${row('เครดิต', P.credit ? P.credit+' วัน' : 'เงินสด / -')}${row('พนักงานขาย', esc(P.empn||'-'))}
+    ${row('เริ่มซื้อตั้งแต่', isoToBE(P.firstD))}${row('สั่งซื้อล่าสุด', P.lastD?isoToBE(P.lastD):'-')}
+    ${row('อันดับในลูกค้าทั้งหมด', c.rank ? `${c.rank} จาก ${c.nCust} ราย`+(p&&p.rank?` <span class="muted">(ก่อนหน้า ${p.rank})</span>`:'') : '-')}
+    ${row('สัดส่วนยอดขายบริษัท', c.share.toFixed(1)+'%'+(p?` <span class="muted">(ก่อนหน้า ${p.share.toFixed(1)}%)</span>`:''))}
+  </div></div>`;
+}
+function lastBillsCard(P, title){
+  const ds = P.cur.docs.slice(-12).reverse();
+  if (!ds.length) return `<div class="ex-card"><h5>${title}</h5><div class="muted">ไม่มีบิลในช่วงนี้</div></div>`;
+  const half = Math.ceil(ds.length/2), tbl = list => `<table class="ct"><thead><tr><th style="text-align:left">วันที่</th><th style="text-align:left">เลขที่</th><th>ยอดก่อน VAT</th></tr></thead><tbody>${list.map(d=>`<tr><td>${isoToBE(d.d)}</td><td>${esc(d.no)}${d.sale?'':' <span class="chip down">ลด/เพิ่มหนี้</span>'}</td><td class="vv">${fmt(d.amt)}</td></tr>`).join('')}</tbody></table>`;
+  return `<div class="ex-card"><h5>${title} <span>ล่าสุด ${ds.length} รายการ</span></h5><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">${tbl(ds.slice(0,half))}${tbl(ds.slice(half))}</div></div>`;
+}
+// ตารางยอดรายเดือน (ม.ค.–ธ.ค.) ของแต่ละปีที่เลือก
+function monthTableCard(code, years, ytd){
+  const md = DATA.maxD.slice(5), v = years.map(()=>Array(12).fill(0));
+  const yi = Object.fromEntries(years.map((y,i)=>[String(y),i]));
+  DATA.docs.forEach(d=>{ if (d.code!==code) return; const i = yi[d.d.slice(0,4)]; if (i===undefined || (ytd && d.d.slice(5)>md)) return; v[i][+d.d.slice(5,7)-1]+=d.amt; });
+  const L = years.length-1;
+  const rows = TH_MF.map((m,mi)=>{ const a = v[L][mi], b = L ? v[L-1][mi] : null;
+    return `<tr><td>${m}</td>${years.map((y,i)=>`<td class="vv">${v[i][mi]?fmtI(v[i][mi]):'<span class="muted">-</span>'}</td>`).join('')}${L?`<td class="vv">${b?chipH(a,b):(a?'<span class="chip up">ใหม่</span>':'')}</td>`:''}</tr>`; }).join('');
+  const sums = years.map((y,i)=>v[i].reduce((s,x)=>s+x,0));
+  return `<div class="ex-card"><h5>ยอดรายเดือน <span>${ytd?`ม.ค.–${isoToBE(DATA.maxD).slice(0,5)} · `:''}ยอดก่อน VAT</span></h5><table class="ct"><thead><tr><th style="text-align:left">เดือน</th>${years.map(y=>`<th>${y+543}</th>`).join('')}${L?'<th>เปลี่ยนแปลง</th>':''}</tr></thead><tbody>${rows}
+    <tr style="font-weight:bold"><td>รวม</td>${sums.map(x=>`<td class="vv">${fmtI(x)}</td>`).join('')}${L?`<td class="vv">${chipH(sums[L],sums[L-1])}</td>`:''}</tr></tbody></table></div>`;
+}
+
 // กราฟแท่งกลุ่ม: แกน X = เดือน, แต่ละปีเป็น 1 สี (ปีล่าสุด = น้ำเงิน)
 const YEAR_COLORS = ['#b8c2cf','#7c3aed','#0f766e','#c2410c','#8a95a5'];
 function groupedChart(box, labels, series, H=200){
@@ -1421,22 +1493,36 @@ function renderExecCmp(){
   // ตารางเทียบ 2 งวด
   const cmpTable = (list, k) => {
     const rows = list.slice(0,k), mx = Math.max(...rows.map(r=>Math.max(r.last,r.prev)),1);
-    return `<table class="ct"><thead><tr><th></th>${hasP?`<th>${B[P].short}</th>`:''}<th>${B[L].short}${C.partialLast?'*':''}</th>${hasP?'<th>เปลี่ยนแปลง</th>':''}</tr></thead><tbody>${rows.map(r=>`<tr><td class="nm" title="${esc(r.name)}">${esc(shortName(r.name))}</td>${hasP?`<td class="vv">${fmtI(r.prev)}</td>`:''}<td class="vv"><b>${fmtI(r.last)}</b><div class="mb"><i class="p" style="width:${Math.max(0,r.prev)/mx*100}%"></i><i style="width:${Math.max(0,r.last)/mx*100}%"></i></div></td>${hasP?`<td class="vv">${r.prev?chipH(r.last,r.prev):(r.last?'<span class="chip up">ใหม่</span>':'-')}</td>`:''}</tr>`).join('')}</tbody></table>`;
+    return `<table class="ct"><thead><tr><th></th>${hasP?`<th>${B[P].short}</th>`:''}<th>${B[L].short}${C.partialLast?'*':''}</th>${hasP?'<th>เปลี่ยนแปลง</th>':''}</tr></thead><tbody>${rows.map(r=>`<tr><td class="nm" title="${esc(r.name)}">${esc(shortName(r.name))}</td>${hasP?`<td class="vv">${r.noPrev?'<span class="muted">-</span>':fmtI(r.prev)}</td>`:''}<td class="vv"><b>${fmtI(r.last)}</b><div class="mb"><i class="p" style="width:${Math.max(0,r.prev)/mx*100}%"></i><i style="width:${Math.max(0,r.last)/mx*100}%"></i></div></td>${hasP?`<td class="vv">${r.noPrev?'-':(r.prev?chipH(r.last,r.prev):(r.last?'<span class="chip up">ใหม่</span>':'-'))}</td>`:''}</tr>`).join('')}</tbody></table>`;
   };
   const em = M.rows.map(r=>({key:r.key,name:r.name,last:r.v[L],prev:hasP?r.v[P]:0})).sort((a,b)=>b.last-a.last);
   const mv = (list, up) => list.length ? `<div class="mv">${list.map(c=>`<div class="nm" title="${esc(c.name)}">${esc(shortName(c.name))}</div><div class="vv">${fmtI(c.last)}</div><div class="vv ${up?'up':'down'}">${up?'+':''}${fmtI(c.diff)}${c.prev?` <small>(${up?'+':''}${(c.diff/Math.abs(c.prev)*100).toFixed(0)}%)</small>`:' <small>(ใหม่)</small>'}</div>`).join('')}</div>` : '<div class="muted">ไม่มีข้อมูล</div>';
+  // ลูกค้ารายเดียว?
+  const SC = singleCustCode();
+  const bRange = i => { const k = B[i].key; let a, b;
+    if (C.unit==='year'){ a = `${k}-01-01`; b = $('yMode').value==='ytd' ? (`${k}-${DATA.maxD.slice(5)}` > lastDay(`${k}-${DATA.maxD.slice(5,7)}`) ? lastDay(`${k}-${DATA.maxD.slice(5,7)}`) : `${k}-${DATA.maxD.slice(5)}`) : `${k}-12-31`; }
+    else { a = k+'-01'; b = lastDay(k); }
+    return [a, b > DATA.maxD ? DATA.maxD : b]; };
+  const PF = SC ? custProfile(SC, ...bRange(L), ...(hasP ? bRange(P) : [null,null])) : null;
+  if (SC){
+    const bl = PF.cur.bills, bp = PF.prev ? PF.prev.bills : null;
+    kp = kp.replace(/<div class="ex-kpi" style="border-left-color:#[0-9a-f]+"><div class="l">ลูกค้าที่มียอด[\s\S]*$/, '')
+       + `<div class="ex-kpi" style="border-left-color:#64748b"><div class="l">จำนวนบิล ${B[L].short}</div><div class="v">${bl} บิล</div><div class="s">${hasP?chipH(bl,bp)+' '+B[P].short+' '+bp+' บิล':'&nbsp;'}</div></div>`;
+  }
   // ประเด็นสำคัญ
   const ins = [];
-  if (hasP){ const x = pct(last,prev); ins.push(`ยอดขาย <b>${lab(L)}</b> ${fmt0(last)} บาท ${x===null?'':`${x>=0?'<b class="up">สูงขึ้น':'<b class="down">ลดลง'} ${Math.abs(x).toFixed(1)}%</b>`} เทียบ ${B[P].full} (${fmt0(prev)})`); }
-  if (n>2){ const x = pct(last, tot[0]); if (x!==null) ins.push(`เทียบกับ${uw}แรกของช่วง (${B[0].full}) ยอดขาย${x>=0?'<b class="up">เพิ่มขึ้น':'<b class="down">ลดลง'} ${Math.abs(x).toFixed(1)}%</b>`); }
-  if (hasP) ins.push(`ลูกค้าที่ยอด<b class="up">เพิ่มขึ้น ${nUp} ราย</b> · ยอด<b class="down">ลดลง ${nDown} ราย</b> · ลูกค้าใหม่ ${newC.length} ราย · ไม่มียอดใน${B[L].short} ${lostC.length} ราย`);
-  if (ups.length) ins.push(`โตมากที่สุด: <b>${esc(shortName(ups[0].name))}</b> <span class="up">+${fmtI(ups[0].diff)}</span>` + (downs.length?` · ลดลงมากที่สุด: <b>${esc(shortName(downs[0].name))}</b> <span class="down">${fmtI(downs[0].diff)}</span>`:''));
-  if (topL.length) ins.push(`ใน${B[L].short} ลูกค้า 3 อันดับแรกคิดเป็น <b>${last?(top3/last*100).toFixed(1):0}%</b> ของยอดขาย นำโดย <b>${esc(shortName(topL[0].name))}</b>`);
+  if (SC){ singleInsights(PF, ' '+lab(L), ' '+(hasP?B[P].full:''), C.unit==='year' ? (C.partialLast||$('yMode').value==='ytd' ? +DATA.maxD.slice(5,7) : 12) : 0).forEach(x=>ins.push(x));
+           if (n>2){ const x = pct(last, tot[0]); if (x!==null) ins.splice(1,0,`เทียบกับ${uw}แรกของช่วง (${B[0].full}) ยอดขาย${x>=0?'<b class="up">เพิ่มขึ้น':'<b class="down">ลดลง'} ${Math.abs(x).toFixed(1)}%</b>`); } }
+  else if (hasP){ const x = pct(last,prev); ins.push(`ยอดขาย <b>${lab(L)}</b> ${fmt0(last)} บาท ${x===null?'':`${x>=0?'<b class="up">สูงขึ้น':'<b class="down">ลดลง'} ${Math.abs(x).toFixed(1)}%</b>`} เทียบ ${B[P].full} (${fmt0(prev)})`); }
+  if (!SC && n>2){ const x = pct(last, tot[0]); if (x!==null) ins.push(`เทียบกับ${uw}แรกของช่วง (${B[0].full}) ยอดขาย${x>=0?'<b class="up">เพิ่มขึ้น':'<b class="down">ลดลง'} ${Math.abs(x).toFixed(1)}%</b>`); }
+  if (!SC && hasP) ins.push(`ลูกค้าที่ยอด<b class="up">เพิ่มขึ้น ${nUp} ราย</b> · ยอด<b class="down">ลดลง ${nDown} ราย</b> · ลูกค้าใหม่ ${newC.length} ราย · ไม่มียอดใน${B[L].short} ${lostC.length} ราย`);
+  if (!SC && ups.length) ins.push(`โตมากที่สุด: <b>${esc(shortName(ups[0].name))}</b> <span class="up">+${fmtI(ups[0].diff)}</span>` + (downs.length?` · ลดลงมากที่สุด: <b>${esc(shortName(downs[0].name))}</b> <span class="down">${fmtI(downs[0].diff)}</span>`:''));
+  if (!SC && topL.length) ins.push(`ใน${B[L].short} ลูกค้า 3 อันดับแรกคิดเป็น <b>${last?(top3/last*100).toFixed(1):0}%</b> ของยอดขาย นำโดย <b>${esc(shortName(topL[0].name))}</b>`);
   if (C.partialLast) ins.push(`<span class="muted">* ${B[L].full} ข้อมูลถึง ${isoToBE(DATA.maxD)} (ยังไม่ครบ${uw})</span>`);
   $('execPaper').innerHTML = `
     <div class="ex-head">
-      <div><div class="k">EXECUTIVE SUMMARY · SALES COMPARISON</div><div class="t">สรุปผู้บริหาร · เปรียบเทียบยอดขาย${C.unit==='year'?'รายปี':'รายเดือน'}</div><div class="c">${esc(DATA.company || 'บริษัท วี แพค การพิมพ์และบรรจุภัณฑ์ จำกัด')}</div></div>
-      <div class="r"><b>${esc(C.period)}</b>ข้อมูล ณ ${isoToBE(DATA.maxD)} · ยอดก่อน VAT</div>
+      <div><div class="k">EXECUTIVE SUMMARY · ${SC?'CUSTOMER ':''}SALES COMPARISON</div><div class="t">${SC?'เปรียบเทียบยอดขาย'+(C.unit==='year'?'รายปี':'รายเดือน')+' · '+esc(shortName(PF.name)):'สรุปผู้บริหาร · เปรียบเทียบยอดขาย'+(C.unit==='year'?'รายปี':'รายเดือน')}</div><div class="c">${SC?esc(PF.code)+' · '+esc(PF.name):esc(DATA.company || 'บริษัท วี แพค การพิมพ์และบรรจุภัณฑ์ จำกัด')}</div></div>
+      <div class="r"><b>${esc(SC ? C.period.replace(/ · (ลูกค้า|รหัสลูกค้า|ลูกค้าที่มีคำว่า).*$/,'') : C.period)}</b>ข้อมูล ณ ${isoToBE(DATA.maxD)} · ยอดก่อน VAT</div>
     </div>
     <div class="ex-body">
       <div class="ex-kpis">${kp}</div>
@@ -1446,6 +1532,8 @@ function renderExecCmp(){
           : `<h5>ยอดขายแต่ละ${uw} <span>ยอดก่อน VAT${C.partialLast?' · * ยังไม่ครบ'+uw:''}</span></h5>`}<div id="exC"></div></div>
         <div class="ex-card"><h5>ประเด็นสำคัญ</h5><ul class="ex-ins">${ins.map(x=>`<li>${x}</li>`).join('')}</ul></div>
       </div>
+      ${SC ? `<div class="ex-row r2">${C.unit==='year' ? monthTableCard(SC, B.map(b=>+b.key), $('yMode').value==='ytd') : `<div class="ex-card"><h5>ยอดแต่ละเดือน</h5>${cmpTable(B.map((b,i)=>({name:b.full,last:tot[i],prev:i?tot[i-1]:0,noPrev:!i})).reverse(), 24).replace(/<th>[^<]*<\/th><th>[^<]*<\/th><th>เปลี่ยนแปลง/, '<th>เดือนก่อน</th><th>เดือนนี้</th><th>เปลี่ยนแปลง')}</div>`}${custInfoCard(PF)}</div>
+      <div class="ex-row" style="grid-template-columns:1fr">${lastBillsCard(PF, 'บิลใน'+B[L].full)}</div>` : `
       <div class="ex-row r2">
         <div class="ex-card"><h5>ลูกค้า Top 10 <span>${hasP?B[L].short+' เทียบ '+B[P].short:B[L].short}</span></h5>${cmpTable(topL,10)}</div>
         <div class="ex-card"><h5>ยอดตามพนักงานขาย <span>${hasP?B[L].short+' เทียบ '+B[P].short:B[L].short}</span></h5>${cmpTable(em,8)}</div>
@@ -1454,7 +1542,7 @@ function renderExecCmp(){
         <div class="ex-card"><h5>ลูกค้ายอดเพิ่มขึ้นมากที่สุด <span>${hasP?B[L].short+' vs '+B[P].short:''}</span></h5>${hasP?mv(ups,true):'<div class="muted">เลือกอย่างน้อย 2 '+uw+'</div>'}</div>
         <div class="ex-card"><h5>ลูกค้ายอดลดลงมากที่สุด <span>${hasP?B[L].short+' vs '+B[P].short:''}</span></h5>${hasP?mv(downs,false):'<div class="muted">เลือกอย่างน้อย 2 '+uw+'</div>'}</div>
         <div class="ex-card"><h5>ลูกค้าใหม่ / ไม่มียอด <span>${hasP?'ใน'+B[L].short:''}</span></h5>${hasP?`<div class="mv">${newC.sort((a,b)=>b.last-a.last).slice(0,3).map(c=>`<div class="nm">🆕 ${esc(shortName(c.name))}</div><div class="vv">${fmtI(c.last)}</div><div></div>`).join('')}${lostC.sort((a,b)=>b.prev-a.prev).slice(0,3).map(c=>`<div class="nm">⏸ ${esc(shortName(c.name))}</div><div class="vv muted">${fmtI(c.prev)}</div><div class="vv down"><small>ไม่มียอด</small></div>`).join('')}</div><div class="muted" style="font-size:10.5px;margin-top:3px">ใหม่ ${newC.length} ราย · ไม่มียอด ${lostC.length} ราย</div>`:''}</div>
-      </div>
+      </div>`}
     </div>
     <div class="ex-foot"><span>ยอดขายสุทธิก่อน VAT รวมใบลด/เพิ่มหนี้ ไม่รวมใบที่ยกเลิก${C.cust&&getCust().label?' · '+esc(getCust().label):''}</span><span>พิมพ์เมื่อ ${nowBE()} · V-pack</span></div>`;
   if (C.unit==='year'){
