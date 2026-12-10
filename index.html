@@ -250,9 +250,19 @@
     .paper{box-shadow:none;margin:0;padding:0}
     #secSum,#secCmp{overflow:visible!important}
     th,.share .bar,.kpi,tfoot td,.note{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .pp-src{display:none!important}
+    .ppw{display:block!important}
+    .ppg{break-after:page}
+    .ppg:last-child{break-after:auto}
   }
+  /* ตารางแบ่งหน้าสำหรับพิมพ์ (สร้างตอนสั่งพิมพ์) */
+  .ppw{display:none}
+  .pph{display:flex;justify-content:space-between;gap:10px;font-size:.85em;color:#444;border-bottom:1px solid #9aa7b8;padding-bottom:2px;margin-bottom:4px}
+  .pph b{color:#13294b}
+  tr.pgsum td{background:#eef3fa!important;color:#13294b;font-weight:bold;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  tr.pgall td{border-top:2px solid #13294b}
 </style>
-<style id="pageStyle">@page{size:A4 landscape;margin:10mm}</style>
+<style id="pageStyle">@page{size:A4 landscape;margin:12mm 10mm}</style>
 </head>
 <body>
 <div class="wrap">
@@ -1854,7 +1864,7 @@ function renderExecCmp(){
 function fitExec(){
   const ep = $('execPaper'); ep.style.zoom = ''; ep.style.display = 'block';
   const port = $('pPage').value.includes('portrait');
-  const pw = (port?190:277)*96/25.4, ph = (port?277:190)*96/25.4 - 4;
+  const pw = (port?190:277)*96/25.4, ph = (port?273:186)*96/25.4 - 4;
   const inline = ['top','bottom'].includes($('pExec').value);   // ต่อกันในหน้าเดียว: ย่อเฉพาะความกว้าง
   const z = inline ? Math.min(1, pw/ep.scrollWidth) : Math.min(1, pw/ep.scrollWidth, ph/ep.scrollHeight);
   ep.style.display = '';
@@ -1889,7 +1899,7 @@ function applyPrint(silent){
   [paper, $('execPaper')].forEach(el=>{ el.style.setProperty('--pf', FONT_CSS[f] || f); el.style.setProperty('--ps', sz + 'pt'); });
   $('execPaper').classList.toggle('portrait', pg.includes('portrait'));
   setExecMode(ex);
-  $('pageStyle').textContent = `@page{size:${pg};margin:10mm}`;
+  setPageCSS();
   if (f==='Sarabun' && !$('gfSarabun')){
     const l = document.createElement('link'); l.id='gfSarabun'; l.rel='stylesheet';
     l.href='https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap'; document.head.appendChild(l);
@@ -1916,8 +1926,101 @@ function fitToPage(){
   const w = Math.max(paper.scrollWidth, sec ? sec.scrollWidth + 4 : 0);
   if (w > pagePx + 2){ paper.style.width = w + 'px'; paper.style.zoom = (pagePx / w).toFixed(3); }
 }
-window.addEventListener('beforeprint', ()=>{ $('report').classList.add('pp'); if ($('pExec').value!=='none'){ renderExec(); fitExec(); } fitToPage(); });
-window.addEventListener('afterprint', ()=>{ $('report').style.zoom=''; $('report').style.width=''; $('execPaper').style.zoom=''; if ($('printbar').classList.contains('hidden')) $('report').classList.remove('pp'); });
+// หัว/ท้ายกระดาษ: เลขหน้า "หน้า x / y" (Chrome/Edge รุ่นใหม่)
+function setPageCSS(){
+  const pg = $('pPage').value, q = t => String(t||'').replace(/\\/g,'').replace(/"/g,'\\"');
+  const title = (($('rTitle')||{}).textContent || 'รายงานยอดขาย');
+  $('pageStyle').textContent = `@page{size:${pg};margin:12mm 10mm;
+    @bottom-left{content:"V-pack · ${q(title)}";font:7.5pt Tahoma,sans-serif;color:#666}
+    @bottom-right{content:"หน้า " counter(page) " / " counter(pages);font:8pt Tahoma,sans-serif;color:#333}}`;
+}
+// แบ่งตารางเป็นหน้า ๆ ตอนพิมพ์: หัวรายงานย่อ + หัวตารางทุกหน้า + รวมหน้านี้ + หน้าสุดท้ายมีรวมทั้งหมด
+function unpaginate(){ document.querySelectorAll('.ppw').forEach(x=>x.remove()); document.querySelectorAll('.pp-src').forEach(x=>x.classList.remove('pp-src')); }
+function paginateForPrint(){
+  unpaginate();
+  if (!['sum','cmp','prod'].includes(TAB) || $('pExec').value==='only') return;
+  const sec = TAB==='sum' ? $('secSum') : TAB==='cmp' ? $('secCmp') : $('secProd');
+  const src = sec.querySelector('table'), body = src && src.tBodies[0];
+  if (!body || !body.rows.length) return;
+  const nCols = [...(src.tHead.rows[src.tHead.rows.length-1]||{cells:[]}).cells].reduce((a,c)=>a+(c.colSpan||1),0);
+  const rows = [...body.rows];
+  if (rows.length===1 && rows[0].cells.length===1) return;           // ไม่มีข้อมูล
+  const port = $('pPage').value.includes('portrait');
+  const mmPx = 96/25.4, pageH = ((port?297:210) - 24)*mmPx * 0.98;   // พื้นที่พิมพ์ (เผื่อ 2%)
+  const rep = $('report'), rr = rep.getBoundingClientRect();
+  const k = rr.width / (rep.offsetWidth || rr.width);                // อัตราย่อจริง
+  // ความกว้างคอลัมน์จากตารางจริง ให้ทุกหน้าตรงกัน
+  const hr = src.tHead.rows[src.tHead.rows.length-1];
+  const widths = [...hr.cells].flatMap(c=>{ const n=c.colSpan||1, w=c.offsetWidth/n; return Array(n).fill(w); });
+  const tw = src.offsetWidth;
+  // ช่องตัวเลขที่รวมได้ (ดูจากแถวรวมเดิม)
+  const footRow = src.tFoot && src.tFoot.rows[0];
+  const sumCols = [];                                              // {i, dec, pct}
+  if (footRow){ let ci = 0; [...footRow.cells].forEach((c,j)=>{ const t = c.textContent.trim();
+      if (j>0 && /^-?[\d,]+(\.\d+)?%?$/.test(t) && (!t.endsWith('%') || t==='100.0%')) sumCols.push({i:ci, dec:/\.\d/.test(t), pct:t.endsWith('%'), cls:c.className});
+      ci += c.colSpan||1; }); }
+  const num = t => { t = String(t).replace(/[,%\s]/g,''); const v = parseFloat(t); return isNaN(v) ? 0 : v; };
+  const fmtS = (v,c) => c.pct ? v.toFixed(1)+'%' : c.dec ? v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}) : Math.round(v).toLocaleString('en-US');
+  const isMain = tr => !tr.classList.contains('det') && [...tr.cells].reduce((a,c)=>a+(c.colSpan||1),0)===nCols && tr.cells.length===nCols;
+  const subRow = (list, label, cls) => {
+    if (!footRow) return '';
+    const lead = footRow.cells[0].colSpan||1;
+    let h = `<tr class="${cls}"><td colspan="${lead}" class="c">${label}</td>`, ci = lead;
+    [...footRow.cells].slice(1).forEach(c=>{
+      const sc = sumCols.find(x=>x.i===ci);
+      if (sc){ const v = list.filter(isMain).reduce((a,tr)=>a+num(tr.cells[sc.i].textContent),0); h += `<td class="${c.className}" ${c.colSpan>1?`colspan="${c.colSpan}"`:''}>${fmtS(v,sc)}</td>`; }
+      else h += `<td class="${c.className}" ${c.colSpan>1?`colspan="${c.colSpan}"`:''}></td>`;
+      ci += c.colSpan||1; });
+    return h + '</tr>';
+  };
+  let used0 = sec.getBoundingClientRect().top - rr.top;
+  if ($('pExec').value==='top'){                                     // Dashboard อยู่ด้านบน: เหลือที่ในหน้าที่ Dashboard จบ
+    const full = ((port?297:210) - 24)*mmPx, e = $('execPaper').getBoundingClientRect().height + 6*mmPx;
+    used0 += e % full;
+    if (pageH - used0 < 120) used0 = sec.getBoundingClientRect().top - rr.top;   // ที่เหลือน้อยมาก → ตารางจะขึ้นหน้าใหม่อยู่แล้ว
+  }
+  const wrap = document.createElement('div'); wrap.className = 'ppw'; wrap.style.display = 'block';
+  sec.before(wrap);
+  const co = $('rCo').textContent, title = $('rTitle').textContent, period = $('rPeriod').textContent;
+  const colg = '<colgroup>' + widths.map(w=>`<col style="width:${w}px">`).join('') + '</colgroup>';
+  const newPage = (first) => {
+    const pgEl = document.createElement('div'); pgEl.className = 'ppg';
+    pgEl.innerHTML = (first ? '' : `<div class="pph"><span><b>${esc(title)}</b> · ${esc(co)}</span><span>${esc(period)} (ต่อ)</span></div>`)
+      + `<table ${src.id?`id="${src.id}"`:''} class="${src.className}" style="table-layout:fixed;width:${tw}px">${colg}<thead>${src.tHead.innerHTML}</thead><tbody></tbody><tfoot></tfoot></table>`;
+    wrap.appendChild(pgEl); return pgEl;
+  };
+  // หน้าแรกเริ่มต่อจากหัวรายงาน + KPI (และ Dashboard ถ้าวางไว้ด้านบนหน้าเดียวกัน)
+  const pages = []; let pg = newPage(true), cur = [], avail = pageH - used0 - 4;
+  const fh = footRow ? footRow.getBoundingClientRect().height : 22;   // ความสูงแถวรวม
+  const place = cl => {
+    pg.querySelector('tbody').appendChild(cl);
+    if (pg.getBoundingClientRect().height + fh + 2 > avail && cur.length){
+      cl.remove(); pages.push({el:pg, rows:cur});
+      pg = newPage(false); cur = []; avail = pageH;
+      pg.querySelector('tbody').appendChild(cl);
+    }
+    cur.push(cl);
+  };
+  rows.forEach(tr=>place(tr.cloneNode(true)));
+  // หน้าสุดท้ายต้องมีที่ให้ "รวมทั้งหมด" + ท้ายรายงาน — ไม่พอก็ยกแถวท้าย ๆ ไปหน้าใหม่
+  const endH = fh*2 + 30;
+  if (pages.length || true){
+    const moved = [];
+    while (cur.length > 1 && pg.getBoundingClientRect().height + endH > avail){ const x = cur.pop(); x.remove(); moved.unshift(x); }
+    if (moved.length){ pages.push({el:pg, rows:cur}); pg = newPage(false); cur = []; avail = pageH; moved.forEach(x=>{ pg.querySelector('tbody').appendChild(x); cur.push(x); }); }
+  }
+  pages.push({el:pg, rows:cur});
+  const N = pages.length;
+  pages.forEach((p,i)=>{
+    const tf = p.el.querySelector('tfoot');
+    if (N===1){ tf.innerHTML = footRow ? footRow.outerHTML : ''; return; }
+    tf.innerHTML = subRow(p.rows, `รวมหน้านี้ (${p.rows.filter(isMain).length} รายการ)`, 'pgsum')
+      + (i===N-1 && footRow ? footRow.outerHTML.replace(/(<td[^>]*>)([^<]*)/, (m,a,b)=>a+'รวมทั้งหมด · '+b).replace('<tr', '<tr class="pgall"') : '');
+  });
+  wrap.style.display = ''; sec.classList.add('pp-src');
+}
+window.addEventListener('beforeprint', ()=>{ $('report').classList.add('pp'); setPageCSS(); if ($('pExec').value!=='none'){ renderExec(); fitExec(); } fitToPage(); paginateForPrint(); });
+window.addEventListener('afterprint', ()=>{ unpaginate(); $('report').style.zoom=''; $('report').style.width=''; $('execPaper').style.zoom=''; if ($('printbar').classList.contains('hidden')) $('report').classList.remove('pp'); });
 loadPrintSettings();
 
 // ---------- start ----------
