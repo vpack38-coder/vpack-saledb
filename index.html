@@ -259,6 +259,7 @@
       <span class="upd" id="updInfo"></span>
       <span class="sp"></span>
       <button class="btn orange hidden" id="btnUpload" onclick="$('file').click()">⬆ อัปเดตข้อมูล</button>
+      <button class="btn ghost hidden" id="btnPin" onclick="showPinModal()">🔑 เปลี่ยน PIN</button>
       <button class="btn hm-btn" onclick="togglePrint()">🖨 พิมพ์</button>
       <button class="btn green" onclick="exportExcel()">⬇ Excel</button>
       <button class="btn ghost" onclick="logout()">ออก</button>
@@ -404,9 +405,10 @@
 <div class="modal-bg hidden" id="modalBg"><div class="modal" id="modal"></div></div>
 
 <script>
-// ===== ตั้งค่า: วาง URL ของ Apps Script Web app ตรงนี้ =====
-const API_URL = 'https://script.google.com/macros/s/AKfycbzt_rllU5Z1QTyLYUfsav87ZMUpjo4qq8VJlV3ZzjvC-WAwVXM9U917kMB45jHHIGFx7g/exec';
-// ==========================================================
+// ===== ตั้งค่า: ฐานข้อมูล Supabase (โปรเจกต์ vpack-sales) =====
+const SUPABASE_URL = 'https://aoufhqguqopzwomgmgef.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_VulSUQpn7BuY02VyxLJPTg_WybvTq0s';   // publishable key (ใช้ในหน้าเว็บได้ ปลอดภัย — ข้อมูลเปิดได้เฉพาะเมื่อใส่ PIN ถูก)
+// ===========================================================
 
 const TH_M = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
 const TH_MF = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
@@ -436,12 +438,22 @@ const shortName = n => String(n).replace(/\s*\(สำนักงานใหญ
 const lsGet = k => { try { return localStorage.getItem(k); } catch(e){ return null; } };
 const lsSet = (k,v) => { try { v===null ? localStorage.removeItem(k) : localStorage.setItem(k,v); } catch(e){} };
 
-async function api(body){
-  if (API_URL.startsWith('PASTE')) throw new Error('ยังไม่ได้ใส่ API_URL ในไฟล์ index.html');
-  const res = await fetch(API_URL, {method:'POST', body: JSON.stringify(body)});   // text/plain: ไม่ติด CORS
-  const j = await res.json();
-  if (!j.ok) throw new Error(j.error || 'เกิดข้อผิดพลาด');
+// เรียกฟังก์ชันในฐานข้อมูล (Supabase RPC)
+async function rpc(fn, args){
+  if (SUPABASE_URL.startsWith('PASTE')) throw new Error('ยังไม่ได้ใส่ SUPABASE_URL ในไฟล์ index.html');
+  let res;
+  try {
+    res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {method:'POST',
+      headers:{'apikey':SUPABASE_KEY, 'Content-Type':'application/json'}, body: JSON.stringify(args)});
+  } catch(e){ throw new Error('เชื่อมต่อฐานข้อมูลไม่ได้ — เช็กอินเทอร์เน็ตแล้วลองใหม่'); }
+  const j = await res.json().catch(()=>null);
+  if (!res.ok) throw new Error((j && (j.message || j.error)) || `เกิดข้อผิดพลาด (${res.status})`);
+  if (j && j.ok===false) throw new Error(j.error || 'เกิดข้อผิดพลาด');
   return j;
+}
+async function api(body){
+  if (body.action==='data') return rpc('sr_data', {p_pin: body.pin});
+  throw new Error('unknown action');
 }
 
 // ใบส่งของ = SI01/... (หรือเลขล้วนจากไฟล์รุ่นเก่า) · อย่างอื่น (SM01/... ฯลฯ) = ใบลด/เพิ่มหนี้
@@ -475,6 +487,7 @@ function applyData(j){
           minD: docs.length?docs[0].d:'', maxD: docs.length?docs[docs.length-1].d:''};
   $('updInfo').textContent = j.meta.updatedAt ? `ข้อมูลล่าสุดถึง ${isoToBE(DATA.maxD)} · อัปเดตเมื่อ ${j.meta.updatedAt}` : '';
   $('btnUpload').classList.toggle('hidden', ROLE!=='admin');
+  $('btnPin').classList.toggle('hidden', ROLE!=='admin');
   if (!docs.length){
     $('report').innerHTML = `<div class="empty">ยังไม่มีข้อมูลในฐานข้อมูล ${ROLE==='admin'?'— กดปุ่ม “⬆ อัปเดตข้อมูล” แล้วเลือกไฟล์ PCRSX1.CSV':''}</div>`;
     return;
@@ -1179,11 +1192,37 @@ function showConfirm(){
   $('modalBg').classList.remove('hidden');
 }
 function closeModal(){ $('modalBg').classList.add('hidden'); PENDING=null; }
+function showPinModal(){
+  $('modal').innerHTML = `<h3>🔑 เปลี่ยนรหัส PIN</h3>
+    <table style="margin-top:6px"><tr><td>เปลี่ยนรหัสของ</td><td><select id="pinWhich" style="font-family:Tahoma;padding:3px"><option value="view">เจ้านาย (ดูรายงาน)</option><option value="admin">แอดมิน (ดู + อัปเดตข้อมูล)</option></select></td></tr>
+    <tr><td>PIN ใหม่</td><td><input id="pinNew" type="password" inputmode="numeric" maxlength="12" style="font-family:Tahoma;padding:3px;width:140px"></td></tr>
+    <tr><td>ยืนยัน PIN ใหม่</td><td><input id="pinNew2" type="password" inputmode="numeric" maxlength="12" style="font-family:Tahoma;padding:3px;width:140px"></td></tr></table>
+    <div class="info">ตัวเลข 4–12 หลัก · ถ้าเปลี่ยนรหัสแอดมิน เครื่องนี้จะใช้รหัสใหม่ต่อให้อัตโนมัติ</div>
+    <div class="act"><button class="btn line" onclick="closeModal()">ยกเลิก</button><button class="btn green" id="btnPinSave" onclick="savePin()">บันทึก</button></div>`;
+  $('modalBg').classList.remove('hidden');
+}
+async function savePin(){
+  const w = $('pinWhich').value, a = $('pinNew').value.trim(), b = $('pinNew2').value.trim();
+  if (!/^\d{4,12}$/.test(a)) return alert('PIN ต้องเป็นตัวเลข 4–12 หลัก');
+  if (a!==b) return alert('PIN ใหม่ 2 ช่องไม่ตรงกัน');
+  $('btnPinSave').disabled = true;
+  try{
+    await rpc('sr_set_pin', {p_pin:PIN, p_which:w, p_new:a});
+    if (w==='admin'){ PIN = a; if (lsGet(PIN_KEY)) lsSet(PIN_KEY, a); }
+    closeModal(); alert('✔ เปลี่ยน PIN เรียบร้อย' + (w==='view' ? '\nอย่าลืมแจ้งรหัสใหม่ให้เจ้านายนะคะ (เครื่องเจ้านายต้องใส่รหัสใหม่ 1 ครั้ง)' : ''));
+  }catch(err){ alert('เปลี่ยน PIN ไม่สำเร็จ: ' + err.message); $('btnPinSave').disabled = false; }
+}
 async function doUpload(){
   const P = PENDING; if (!P) return;
   $('btnConfirm').disabled = true; $('btnConfirm').textContent = '⏳ กำลังบันทึก...';
   try{
-    const r = await api({action:'upload', pin:PIN, from:P.from, to:P.to, docs:P.docs, company:P.company, fileName:P.fileName});
+    // ส่งทีละก้อน (ไฟล์ใหญ่จะได้ไม่ค้าง) ก้อนแรกล้างข้อมูลเดิมในช่วงวันที่ก่อน
+    const CH = 1500, r = {removed:0, added:0, total:0};
+    for (let i=0; i<P.docs.length; i+=CH){
+      $('btnConfirm').textContent = `⏳ กำลังบันทึก ${Math.min(i+CH,P.docs.length).toLocaleString()} / ${P.docs.length.toLocaleString()}`;
+      const x = await rpc('sr_upload', {p_pin:PIN, p_from:P.from, p_to:P.to, p_replace: i===0, p_docs:P.docs.slice(i,i+CH), p_company:P.company||'', p_file:P.fileName||''});
+      r.removed += x.removed; r.added += x.added; r.total = x.total;
+    }
     closeModal();
     $('loading').classList.remove('hidden');
     applyData(await api({action:'data', pin:PIN}));
