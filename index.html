@@ -192,6 +192,17 @@
     .ex-head,.ex-kpi,.chip,.ex-card,.hb .hbar,.hb .hbar i,.mb,.mb i{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   }
 
+  /* แถวกดดูรายละเอียด */
+  tr.clk{cursor:pointer} tr.clk:hover td{background:#e6f0fb!important}
+  tr.clk td:first-child::before{content:'▸ ';color:#8a95a5} tr.clk.open td:first-child::before{content:'▾ '}
+  tr.det > td{background:#fbfcfe!important;padding:6px 10px 8px 28px;white-space:normal}
+  .det-t{width:100%;border-collapse:collapse;font-size:12px}
+  .det-t th{background:#eef2f7;color:#33404f;font-weight:normal;border:1px solid #dfe5ec;padding:2px 6px}
+  .det-t td{border:1px solid #edf0f4;padding:2px 6px;background:#fff!important}
+  .det-t tr.bill td{background:#f4f7fb!important;font-weight:bold}
+  .det-t td.it{padding-left:22px;color:#33404f}
+  .det-more{color:#6b7685;font-size:11px;margin-top:3px}
+
   /* แถบตั้งค่าการพิมพ์ */
   .printbar{margin-top:10px;background:#fffbea;border:1px solid #f0d68a;border-radius:6px;padding:8px 12px;display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:12px}
   .printbar select{font-family:Tahoma;font-size:12px;padding:3px 4px;border:1px solid #b9c3cf;border-radius:3px}
@@ -311,6 +322,7 @@
       <button id="tab-sum" class="on" onclick="setTab('sum')">📋 สรุปยอดขาย</button>
       <button id="tab-cmp" onclick="setTab('cmp')">📅 เปรียบเทียบ เดือน/ปี</button>
       <button id="tab-dash" onclick="setTab('dash')">📈 Dashboard</button>
+      <button id="tab-prod" onclick="setTab('prod')">📦 สินค้า</button>
     </div>
     <div class="filter">
       <span class="grp fSum">
@@ -341,6 +353,7 @@
         <span class="lbl">ช่วงในแต่ละปี</span>
         <select id="yMode" onchange="render()"><option value="full">ทั้งปี (ม.ค.–ธ.ค.)</option><option value="ytd" id="optYtd">ม.ค. ถึงวันเดียวกัน</option></select>
       </div>
+      <div class="grp fProd hidden"><span class="lbl">ค้นหาสินค้า</span><input id="pq" class="cust" placeholder="รหัสหรือชื่อสินค้า เช่น PP SILVER, 56x30" autocomplete="off"></div>
       <div class="grp fDash hidden"><span class="lbl">เทียบปี</span><span id="dPick" class="ypick"></span>
         <select id="dYMode" onchange="render()"><option value="full">ทั้งปี</option><option value="ytd" id="optDYtd">ม.ค. ถึงวันเดียวกัน</option></select>
       </div>
@@ -396,6 +409,7 @@
       <div id="secSum" style="overflow-x:auto"><table><thead id="thead"></thead><tbody id="tbody"></tbody><tfoot id="tfoot"></tfoot></table></div>
       <div id="secCmp" class="hidden" style="overflow-x:auto"><table id="tblCmp"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
       <div id="secDash" class="hidden"></div>
+      <div id="secProd" class="hidden" style="overflow-x:auto"><table id="tblProd"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
       <div class="check noprint" id="check"></div>
       <div class="foot"><span id="printedAt"></span><span>V-pack · รายงานยอดขายประจำงวด</span></div>
     </div>
@@ -475,6 +489,7 @@ async function login(saved){
     PIN = p; ROLE = j.role;
     if (saved || $('remember').checked) lsSet(PIN_KEY, p);
     applyData(j);
+    loadItems();
     $('app').classList.remove('hidden');
   }catch(err){
     $('loginBox').classList.remove('hidden');
@@ -483,6 +498,21 @@ async function login(saved){
   }finally{ $('loading').classList.add('hidden'); $('btnLogin').disabled=false; }
 }
 function logout(){ lsSet(PIN_KEY, null); location.reload(); }
+
+// โหลดรายการสินค้า (โหลดตามหลัง ไม่ทำให้หน้ารายงานช้า)
+async function loadItems(){
+  try{
+    const j = await rpc('sr_items', {p_pin: PIN});
+    const prod = j.prod || {};
+    DATA.prod = prod;
+    DATA.items = j.rows.map(r=>({d:r[0], no:r[1], code:r[2], pc:r[3], qty:+r[4], price:+r[5], amt:+r[6]}));
+    DATA.itemsByNo = new Map(); DATA.items.forEach(it=>{ (DATA.itemsByNo.get(it.no) || DATA.itemsByNo.set(it.no, []).get(it.no)).push(it); });
+    if (TAB==='prod' || document.body.classList.contains('pv')) render();
+  }catch(err){ DATA.itemsErr = err.message; if (TAB==='prod') render(); }
+}
+const pName = pc => (DATA.prod && DATA.prod[pc] ? DATA.prod[pc][0] : pc);
+const pUnit = pc => (DATA.prod && DATA.prod[pc] ? DATA.prod[pc][1] : '');
+const fmtQ = n => (Math.round(n*1000)/1000).toLocaleString('th-TH', {maximumFractionDigits:3});
 
 function applyData(j){
   const docs = j.rows.map(r=>({d:r[0], no:r[1], code:r[2], name:j.cust[r[2]]||r[2], emp:r[3], empn:j.emp[r[3]]||r[3],
@@ -555,14 +585,15 @@ let TAB = 'sum';
 function setTab(t){
   TAB = t;
   document.body.classList.toggle('wide', t==='cmp');
-  ['sum','cmp','dash'].forEach(x=>$('tab-'+x).classList.toggle('on', x===t));
-  document.querySelectorAll('.fSum').forEach(e=>e.classList.toggle('hidden', t!=='sum'));
+  ['sum','cmp','dash','prod'].forEach(x=>$('tab-'+x).classList.toggle('on', x===t));
+  document.querySelectorAll('.fSum').forEach(e=>e.classList.toggle('hidden', !(t==='sum' || t==='prod')));
+  document.querySelectorAll('.fProd').forEach(e=>e.classList.toggle('hidden', t!=='prod'));
   document.querySelectorAll('.fCmpU').forEach(e=>e.classList.toggle('hidden', t!=='cmp'));
   const yr = t==='cmp' && $('cmpUnit').value==='year';
-  document.querySelectorAll('.fCmp').forEach(e=>e.classList.toggle('hidden', t==='sum' || yr));
+  document.querySelectorAll('.fCmp').forEach(e=>e.classList.toggle('hidden', t==='sum' || t==='prod' || yr));
   document.querySelectorAll('.fYear').forEach(e=>e.classList.toggle('hidden', !yr));
   document.querySelectorAll('.fDash').forEach(e=>e.classList.toggle('hidden', t!=='dash'));
-  document.querySelectorAll('.fGrp').forEach(e=>e.classList.toggle('hidden', t==='dash'));
+  document.querySelectorAll('.fGrp').forEach(e=>e.classList.toggle('hidden', t==='dash' || t==='prod'));
   $('optGbMonth').disabled = (t==='cmp');
   if (t==='cmp' && $('groupBy').value==='month'){ $('groupBy').value='cust'; $('sortSel').value='net'; }
   render();
@@ -623,6 +654,7 @@ function applyCust(docs){
   if (c.mode==='range') return docs.filter(d=>(!c.a || d.code>=c.a) && (!c.b || d.code<=c.b));
   return docs;
 }
+let _pqT; $('pq').addEventListener('input', ()=>{ clearTimeout(_pqT); _pqT = setTimeout(render, 250); });
 ['cOne','cA','cB'].forEach(id=>{
   const el = $(id);
   el.addEventListener('change', ()=>render());
@@ -686,11 +718,12 @@ function render(){
   $('secSum').classList.toggle('hidden', TAB!=='sum');
   $('secCmp').classList.toggle('hidden', TAB!=='cmp');
   $('secDash').classList.toggle('hidden', TAB!=='dash');
+  $('secProd').classList.toggle('hidden', TAB!=='prod');
   $('toolsBar').classList.toggle('hidden', TAB==='dash');
   $('rCo').textContent = DATA.company || 'บริษัท วี แพค การพิมพ์และบรรจุภัณฑ์ จำกัด';
   $('check').textContent = `ข้อมูลในฐานข้อมูล: ${isoToBE(DATA.minD)} ถึง ${isoToBE(DATA.maxD)} · ${DATA.docs.length.toLocaleString()} เอกสาร`;
   $('printedAt').textContent = 'พิมพ์เมื่อ ' + nowBE();
-  if (TAB==='cmp') renderCompare(); else if (TAB==='dash') renderDash(); else renderSummary();
+  if (TAB==='cmp') renderCompare(); else if (TAB==='dash') renderDash(); else if (TAB==='prod') renderProd(); else renderSummary();
   if (document.body.classList.contains('pv') && $('pExec').value!=='none') renderExec();
 }
 function renderSummary(){
@@ -721,7 +754,7 @@ function renderSummary(){
   if (!n){ $('tbody').innerHTML = `<tr><td colspan="${cols.length+2}" class="empty">ไม่มียอดขายในช่วงที่เลือก</td></tr>`; $('tfoot').innerHTML=''; }
   else {
     const maxNet = Math.max(...v.rows.map(r=>r.net), 1);
-    $('tbody').innerHTML = v.rows.map((r,i)=>'<tr><td class="c">'+(i+1)+'</td>'+cols.map(c=>{
+    $('tbody').innerHTML = v.rows.map((r,i)=>'<tr'+(v.gb==='cust'?` class="clk" data-k="${esc(r.key)}"`:'')+'><td class="c">'+(i+1)+'</td>'+cols.map(c=>{
       const x = r[c.k], h = hm(c);
       if (c.t==='code') return `<td class="code${h}">${esc(x)}</td>`;
       if (c.t==='name') return `<td class="name${h}">${esc(x)}</td>`;
@@ -740,7 +773,86 @@ function renderSummary(){
       f += `<td class="${c.t==='int'?'c':'n'}${h}">${s}</td>`;
     });
     $('tfoot').innerHTML = `<tr>${f}<td class="n">100.0%</td></tr>`;
+    if (v.gb==='cust') $('tbody').querySelectorAll('tr.clk').forEach(tr=>tr.addEventListener('click', ()=>toggleDetail(tr, cols.length+2, ()=>billsDetailHTML(tr.dataset.k, v.R.from, v.R.to))));
   }
+}
+
+// ================= แท็บสินค้า =================
+function buildProd(){
+  const R = getRange();
+  if (!R) return {kind:'prod', error:'กรอกวันที่ให้ครบในรูปแบบ วว/ดด/ปปปป (พ.ศ.) เช่น 01/11/2569'};
+  if (!DATA.items) return {kind:'prod', R, error: DATA.itemsErr ? 'โหลดรายการสินค้าไม่ได้: '+DATA.itemsErr : '⏳ กำลังโหลดรายการสินค้า...'};
+  const custSet = new Set(applyCust(DATA.docs).map(d=>d.code)), cust = getCust();
+  const q = ($('pq').value||'').trim().toLowerCase();
+  const lines = DATA.items.filter(it=>it.d>=R.from && it.d<=R.to && custSet.has(it.code) && (!q || it.pc.toLowerCase().includes(q) || pName(it.pc).toLowerCase().includes(q)));
+  const m = new Map();
+  lines.forEach(it=>{
+    let g = m.get(it.pc);
+    if (!g){ g = {key:it.pc, name:pName(it.pc), unit:pUnit(it.pc), qty:0, net:0, bills:new Set(), custs:new Set(), lastD:'', lastP:0, lines:[]}; m.set(it.pc,g); }
+    g.qty += it.qty; g.net += it.amt; g.custs.add(it.code); g.lines.push(it);
+    if (isSale(it.no)){ g.bills.add(it.no); if (it.d>=g.lastD){ g.lastD = it.d; g.lastP = it.price; } }
+  });
+  const rows = [...m.values()].map(g=>({...g, qty:Math.round(g.qty*1000)/1000, net:r2(g.net), nb:g.bills.size, nc:g.custs.size, avg: g.qty ? g.net/g.qty : 0}));
+  const net = r2(lines.reduce((s,it)=>s+it.amt,0));
+  return {kind:'prod', R, q, rows, lines, net, nBills:new Set(lines.filter(it=>isSale(it.no)).map(it=>it.no)).size, nCust:new Set(lines.map(it=>it.code)).size,
+    title:'รายงานยอดขายตามสินค้า (ประจำงวด)',
+    period:`${R.label?R.label+' · ':''}วันที่ ${isoToBE(R.from)} ถึง ${isoToBE(R.to)}${cust.label?' · '+cust.label:''}${q?` · สินค้าที่มีคำว่า “${q}”`:''}`,
+    note:'หมายเหตุ: ยอดก่อน VAT ตามรายการสินค้าในใบส่งของ (รวมใบลด/เพิ่มหนี้) · ราคาเฉลี่ย = ยอดขาย ÷ จำนวน'};
+}
+const custNameOf = code => { const c = DATA.custs && DATA.custs.find(x=>x[0]===code); return c ? c[1] : code; };
+function renderProd(){
+  VIEW = buildProd(); const v = VIEW, T = $('tblProd');
+  $('rTitle').textContent = 'รายงานยอดขายตามสินค้า (ประจำงวด)';
+  if (v.error){ $('kpis').innerHTML=''; T.tHead.innerHTML=''; T.tFoot.innerHTML=''; T.tBodies[0].innerHTML=`<tr><td class="empty">${esc(v.error)}</td></tr>`; return; }
+  const s = $('sortSel').value;
+  if (s==='net') v.rows.sort((a,b)=>b.net-a.net); else if (s==='name') v.rows.sort((a,b)=>String(a.name).localeCompare(String(b.name),'th')); else v.rows.sort((a,b)=>a.key<b.key?-1:1);
+  $('rPeriod').textContent = v.period; $('rDays').textContent = `รวม ${daysBetween(v.R.from,v.R.to)} วัน`;
+  const top = [...v.rows].sort((a,b)=>b.net-a.net)[0];
+  $('kpis').innerHTML = `
+    <div class="kpi"><div class="l">ยอดขายสินค้า (ก่อน VAT)</div><div class="v big">${fmt0(v.net)}</div><div class="s">${v.lines.length.toLocaleString()} บรรทัดสินค้า</div></div>
+    <div class="kpi"><div class="l">จำนวนรายการสินค้า</div><div class="v">${v.rows.length.toLocaleString()} รายการ</div><div class="s">จาก ${v.nBills.toLocaleString()} บิล</div></div>
+    <div class="kpi"><div class="l">ลูกค้าที่ซื้อ</div><div class="v">${v.nCust.toLocaleString()} ราย</div><div class="s">&nbsp;</div></div>
+    <div class="kpi"><div class="l">สินค้ายอดสูงสุด</div><div class="v" style="font-size:13px" title="${top?esc(top.name):''}">${top?esc(top.name.slice(0,40)):'-'}</div><div class="s">${top?fmt0(top.net)+' ('+(v.net?(top.net/v.net*100).toFixed(1):0)+'%)':''}</div></div>`;
+  T.tHead.innerHTML = `<tr><th>ลำดับ</th><th class="hm">รหัสสินค้า</th><th>ชื่อสินค้า</th><th>จำนวน</th><th class="hm">หน่วย</th><th class="hm">จำนวนบิล</th><th class="hm">ลูกค้า</th><th class="hm">ราคาเฉลี่ย<br>/หน่วย</th><th class="hm">ราคาล่าสุด</th><th class="hm">ขายล่าสุด</th><th>ยอดขาย<br>(ก่อน VAT)</th><th>สัดส่วน</th></tr>`;
+  if (!v.rows.length){ T.tBodies[0].innerHTML = `<tr><td colspan="12" class="empty">ไม่มีรายการสินค้าในช่วงที่เลือก${DATA.items.length?'':' — ต้องอัปไฟล์ PCRSX1 ใหม่อีกครั้งเพื่อให้มีข้อมูลสินค้า'}</td></tr>`; T.tFoot.innerHTML=''; return; }
+  const mx = Math.max(...v.rows.map(r=>r.net),1), shown = v.rows.slice(0,500);
+  T.tBodies[0].innerHTML = shown.map((r,i)=>`<tr class="clk" data-i="${i}"><td class="c">${i+1}</td><td class="code hm">${esc(r.key)}</td><td class="name">${esc(r.name)}</td><td class="n">${fmtQ(r.qty)}</td><td class="c hm">${esc(r.unit)}</td><td class="c hm">${r.nb}</td><td class="c hm">${r.nc}</td><td class="n hm">${r.avg?r.avg.toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:4}):'-'}</td><td class="n hm">${r.lastP?r.lastP.toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:4}):'-'}</td><td class="c hm">${r.lastD?isoToBE(r.lastD):'-'}</td><td class="n"><b>${fmt(r.net)}</b></td><td><div class="share"><div class="bar" style="width:${Math.max(2,r.net/mx*70)}px"></div><span>${v.net?(r.net/v.net*100).toFixed(1):'0.0'}%</span></div></td></tr>`).join('')
+    + (v.rows.length>500 ? `<tr><td colspan="12" class="det-more">แสดง 500 รายการแรก จากทั้งหมด ${v.rows.length.toLocaleString()} รายการ — ใช้ช่องค้นหาสินค้าเพื่อกรอง</td></tr>` : '');
+  T.tFoot.innerHTML = `<tr><td colspan="3" class="c">รวม ${v.rows.length.toLocaleString()} รายการ</td><td></td><td class="hm"></td><td class="c hm">${v.nBills.toLocaleString()}</td><td class="c hm">${v.nCust}</td><td class="hm"></td><td class="hm"></td><td class="hm"></td><td class="n">${fmt0(v.net)}</td><td class="n">100.0%</td></tr>`;
+  T.tBodies[0].querySelectorAll('tr.clk').forEach(tr=>tr.addEventListener('click', ()=>{
+    const r = shown[+tr.dataset.i]; toggleDetail(tr, 12, ()=>{
+      const ls = r.lines.slice().sort((a,b)=>a.d<b.d?1:-1), lim = ls.slice(0,60);
+      return `<table class="det-t"><thead><tr><th>วันที่</th><th>เลขที่บิล</th><th>ลูกค้า</th><th>จำนวน</th><th>ราคา/หน่วย</th><th>ยอดเงิน</th></tr></thead><tbody>${lim.map(it=>`<tr><td>${isoToBE(it.d)}</td><td>${esc(it.no)}${isSale(it.no)?'':' <span class="chip down">ลด/เพิ่มหนี้</span>'}</td><td>${esc(shortName(custNameOf(it.code)))}</td><td class="n">${fmtQ(it.qty)} ${esc(r.unit)}</td><td class="n">${it.price.toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:4})}</td><td class="n">${fmt(it.amt)}</td></tr>`).join('')}</tbody></table>${ls.length>60?`<div class="det-more">แสดง 60 รายการล่าสุด จาก ${ls.length} รายการ</div>`:''}`;
+    });
+  }));
+}
+// แถวรายละเอียดใต้แถวที่กด (กดซ้ำเพื่อปิด)
+function toggleDetail(tr, span, htmlFn){
+  const nx = tr.nextElementSibling;
+  if (nx && nx.classList.contains('det')){ nx.remove(); tr.classList.remove('open'); return; }
+  const d = document.createElement('tr'); d.className = 'det';
+  d.innerHTML = `<td colspan="${span}">${htmlFn()}</td>`; tr.after(d); tr.classList.add('open');
+}
+// บิล + สินค้าในบิล ของลูกค้า 1 ราย ในช่วงวันที่
+function billsDetailHTML(code, from, to){
+  const ds = DATA.docs.filter(d=>d.code===code && d.d>=from && d.d<=to).sort((a,b)=>a.d<b.d?1:-1), lim = ds.slice(0,40);
+  if (!ds.length) return '<div class="muted">ไม่มีบิลในช่วงนี้</div>';
+  const items = no => (DATA.itemsByNo && DATA.itemsByNo.get(no)) || [];
+  return `<table class="det-t"><thead><tr><th>วันที่</th><th>เลขที่บิล / สินค้า</th><th>จำนวน</th><th>ราคา/หน่วย</th><th>ยอดก่อน VAT</th></tr></thead><tbody>${lim.map(d=>
+    `<tr class="bill"><td>${isoToBE(d.d)}</td><td>${esc(d.no)}${d.sale?'':' <span class="chip down">ลด/เพิ่มหนี้</span>'}${d.po?` <span class="muted" style="font-weight:normal">PO ${esc(d.po)}</span>`:''}</td><td></td><td></td><td class="n">${fmt(d.amt)}</td></tr>`
+    + items(d.no).map(it=>`<tr><td></td><td class="it">${esc(it.pc)} · ${esc(pName(it.pc))}</td><td class="n">${fmtQ(it.qty)} ${esc(pUnit(it.pc))}</td><td class="n">${it.price.toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:4})}</td><td class="n">${fmt(it.amt)}</td></tr>`).join('')
+  ).join('')}</tbody></table>${ds.length>40?`<div class="det-more">แสดง 40 บิลล่าสุด จาก ${ds.length} บิล</div>`:''}${!DATA.items?'<div class="det-more">⏳ กำลังโหลดรายการสินค้า...</div>':''}`;
+}
+// การ์ด "สินค้าที่ลูกค้าสั่ง" สำหรับ Dashboard ลูกค้ารายเดียว
+function prodCard(P){
+  if (!DATA.items) return `<div class="ex-card"><h5>สินค้าที่ลูกค้าสั่ง</h5><div class="muted">⏳ กำลังโหลดรายการสินค้า...</div></div>`;
+  const m = new Map();
+  DATA.items.forEach(it=>{ if (it.code!==P.code || it.d<P.cf || it.d>P.ct) return;
+    let g = m.get(it.pc); if (!g){ g={pc:it.pc, net:0, qty:0, bills:new Set(), lastD:'', lastP:0}; m.set(it.pc,g); }
+    g.net+=it.amt; g.qty+=it.qty; if (isSale(it.no)){ g.bills.add(it.no); if (it.d>=g.lastD){ g.lastD=it.d; g.lastP=it.price; } } });
+  const rows = [...m.values()].sort((a,b)=>b.net-a.net), top = rows.slice(0,10);
+  if (!rows.length) return `<div class="ex-card"><h5>สินค้าที่ลูกค้าสั่ง</h5><div class="muted">ไม่มีรายการสินค้าในช่วงนี้${DATA.items.length?'':' (ต้องอัป PCRSX1 ใหม่เพื่อให้มีข้อมูลสินค้า)'}</div></div>`;
+  return `<div class="ex-card"><h5>สินค้าที่ลูกค้าสั่ง <span>${rows.length} รายการ · เรียงตามยอดขาย</span></h5><table class="ct"><thead><tr><th style="text-align:left">สินค้า</th><th>ครั้ง</th><th>จำนวน</th><th>ราคาล่าสุด</th><th>ยอดขาย</th></tr></thead><tbody>${top.map(g=>`<tr><td class="nm" style="max-width:240px" title="${esc(g.pc+' '+pName(g.pc))}">${esc(pName(g.pc))}</td><td class="vv">${g.bills.size}</td><td class="vv">${fmtQ(g.qty)} ${esc(pUnit(g.pc))}</td><td class="vv">${g.lastP?g.lastP.toLocaleString('th-TH',{maximumFractionDigits:4}):'-'}</td><td class="vv"><b>${fmtI(g.net)}</b></td></tr>`).join('')}</tbody></table>${rows.length>10?`<div class="det-more">และอีก ${rows.length-10} รายการ</div>`:''}</div>`;
 }
 
 // ================= เปรียบเทียบรายเดือน =================
@@ -1026,6 +1138,15 @@ function exportExcel(){
   }
   const wb = XLSX.utils.book_new();
   const fnRange = (a,b)=>`${isoToBE(a).replace(/\//g,'-')}_ถึง_${isoToBE(b).replace(/\//g,'-')}`;
+  if (v.kind==='prod'){
+    const H = [{h:'ลำดับ',t:'ctr'},{h:'รหัสสินค้า',t:'txt'},{h:'ชื่อสินค้า',t:'txt'},{h:'จำนวน',t:'num'},{h:'หน่วย',t:'ctr'},{h:'จำนวนบิล',t:'int'},{h:'ลูกค้า',t:'int'},{h:'ราคาเฉลี่ย/หน่วย',t:'num'},{h:'ราคาล่าสุด',t:'num'},{h:'ขายล่าสุด',t:'ctr'},{h:'ยอดขาย (ก่อน VAT)',t:'numB'}];
+    const rows = v.rows.map((r,i)=>[i+1,r.key,r.name,r.qty,r.unit,r.nb,r.nc,r2(r.avg),r.lastP,isoToBE(r.lastD),r.net]);
+    XLSX.utils.book_append_sheet(wb, sheet(v.title, H, rows, [6,18,55,12,8,10,8,14,12,11,16], [10], 10), 'ยอดขายตามสินค้า');
+    const H2 = [{h:'ลำดับ',t:'ctr'},{h:'วันที่',t:'ctr'},{h:'เลขที่',t:'txt'},{h:'รหัสลูกค้า',t:'txt'},{h:'ชื่อลูกค้า',t:'txt'},{h:'รหัสสินค้า',t:'txt'},{h:'ชื่อสินค้า',t:'txt'},{h:'จำนวน',t:'num'},{h:'หน่วย',t:'ctr'},{h:'ราคา/หน่วย',t:'num'},{h:'ยอดเงิน (ก่อน VAT)',t:'numB'}];
+    const ls = v.lines.slice().sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:(a.no<b.no?-1:1));
+    XLSX.utils.book_append_sheet(wb, sheet('รายการขายสินค้า', H2, ls.map((it,i)=>[i+1,isoToBE(it.d),it.no,it.code,custNameOf(it.code),it.pc,pName(it.pc),it.qty,pUnit(it.pc),it.price,it.amt]), [6,11,15,16,40,18,50,12,8,12,16], [10], -1), 'รายการขาย');
+    XLSX.writeFile(wb, `ยอดขายตามสินค้า_${fnRange(v.R.from,v.R.to)}.xlsx`); return;
+  }
   if (v.kind==='cmp'){
     const cr = v.gb==='cust', nm = v.n, c0 = cr?4:3, cT = c0+nm, cA = cT+1;
     const H = [{h:'ลำดับ',t:'ctr'},{h:cr?'รหัสลูกค้า':'รหัส',t:'txt'},{h:cr?'ชื่อลูกค้า':'พนักงานขาย',t:'txt'}].concat(cr?[{h:'เครดิต (วัน)',t:'int'}]:[])
@@ -1067,16 +1188,24 @@ function exportExcel(){
     const rows2 = v.docs.map((d,i)=>[i+1,isoToBE(d.d),d.no,docType(d.no),d.code,d.name,d.empn,d.po,d.amt,d.vat,d.tot,isoToBE(d.due)]);
     XLSX.utils.book_append_sheet(wb, sheet('รายการเอกสารขาย (ใบส่งของ / ใบลด-เพิ่มหนี้)', H2, rows2, [6,11,15,12,18,45,22,16,16,13,15,11], [8,9,10], -1), 'รายการบิล');
   }
+  if (DATA.itemsByNo && v.docs.length){
+    const H3 = [{h:'ลำดับ',t:'ctr'},{h:'วันที่',t:'ctr'},{h:'เลขที่',t:'txt'},{h:'รหัสลูกค้า',t:'txt'},{h:'ชื่อลูกค้า',t:'txt'},{h:'รหัสสินค้า',t:'txt'},{h:'ชื่อสินค้า',t:'txt'},{h:'จำนวน',t:'num'},{h:'หน่วย',t:'ctr'},{h:'ราคา/หน่วย',t:'num'},{h:'ยอดเงิน (ก่อน VAT)',t:'numB'}];
+    const rows3 = []; v.docs.forEach(d=>(DATA.itemsByNo.get(d.no)||[]).forEach(it=>rows3.push([rows3.length+1,isoToBE(d.d),d.no,d.code,d.name,it.pc,pName(it.pc),it.qty,pUnit(it.pc),it.price,it.amt])));
+    if (rows3.length) XLSX.utils.book_append_sheet(wb, sheet('รายการสินค้าในบิล', H3, rows3, [6,11,15,16,40,18,50,12,8,12,16], [10], -1), 'รายการสินค้า');
+  }
   XLSX.writeFile(wb, `ยอดขาย_${isoToBE(v.R.from).replace(/\//g,'-')}_ถึง_${isoToBE(v.R.to).replace(/\//g,'-')}.xlsx`);
 }
 
 // ================= แอดมิน: อัปเดตข้อมูลจาก PREFLI02.CSV =================
 function parseCSVLine(line){
-  const out=[]; let cur='', q=false;
+  // แบบเดียวกับ Excel/Python: เครื่องหมาย " จะเปิดข้อความเฉพาะตอนอยู่ต้นช่อง ถ้าอยู่กลางช่องถือเป็นตัวอักษรธรรมดา
+  const out=[]; let cur='', q=false, start=true;
   for (let i=0;i<line.length;i++){
     const ch=line[i];
     if (q){ if (ch==='"'){ if(line[i+1]==='"'){cur+='"';i++;} else q=false; } else cur+=ch; }
-    else { if (ch==='"') q=true; else if (ch===','){ out.push(cur); cur=''; } else cur+=ch; }
+    else if (ch==='"' && start){ q=true; start=false; }
+    else if (ch===','){ out.push(cur); cur=''; start=true; }
+    else { cur+=ch; start=false; }
   }
   out.push(cur); return out;
 }
@@ -1112,7 +1241,10 @@ const EMP_NAMES = {'Z01-JASON':'คุณเจสัน หมอนทอง',
 function parsePCRSX1(text, head){
   const ix = k => head.indexOf(k);
   const I = {date:ix('date'),ref:ix('refno'),emp:ix('salesman'),amt:ix('prodamt'),vat:ix('vatamt'),tot:ix('netamt'),due:ix('duedate')};
-  const res = {kind:'PCRSX1 (ใบส่งของแยกตามลูกค้า)', company:'', from:null, to:null, docs:[], cancelled:0};
+  const res = {kind:'PCRSX1 (ใบส่งของแยกตามลูกค้า)', company:'', from:null, to:null, docs:[], items:[], cancelled:0};
+  // คอลัมน์สินค้า: นับจากท้ายบรรทัด (ชื่อสินค้าบางตัวมีเครื่องหมาย " ทำให้คอลัมน์กลางเลื่อน)
+  const nF = head.length, iPC = ix('prodcode'), iPN = ix('prodname'), fromEnd = k => nF - ix(k);
+  const skipped = new Set();
   const empDB = {}; (DATA?DATA.docs:[]).forEach(d=>{ if (d.empn && d.empn!==d.emp) empDB[d.emp]=d.empn; });
   const reDate = /^(\d{2})\/(\d{2})\/(\d{4})$/;
   let cCode='', cName='';
@@ -1127,14 +1259,24 @@ function parsePCRSX1(text, head){
       if (m){ cCode = m[1]; cName = m[2].replace(/\s+/g,' ').trim(); }
       return;
     }
+    if (lv==='2' && iPC>=0){                                  // บรรทัดสินค้า
+      const dm2 = (c[I.date]||'').match(reDate), ref = (c[I.ref]||'').trim(); if (!dm2 || !ref) return;
+      const g = k => c[c.length - fromEnd(k)];
+      const sign = /^SI/i.test(ref) ? 1 : -1;                 // ใบลดหนี้ในไฟล์เป็นยอดบวก → กลับเป็นลบ
+      const pname = c.slice(iPN, c.length - (nF - 1 - iPN)).join(',').replace(/"/g,'').replace(/\s+/g,' ').trim();
+      res.items.push([`${dm2[3]}-${dm2[2]}-${dm2[1]}`, ref, cCode, (c[iPC]||'').trim(), pname,
+        r2(sign*(parseFloat(g('qty'))||0)), (g('umname')||'').trim(), parseFloat(g('pricepd'))||0, r2(sign*(parseFloat(g('amtpd'))||0))]);
+      return;
+    }
     if (lv!=='1') return;
     const dm = (c[I.date]||'').match(reDate); if (!dm) return;
     const amt = parseFloat(c[I.amt])||0, vat = parseFloat(c[I.vat])||0, tot = parseFloat(c[I.tot])||0;
-    if (!amt && !vat && !tot) return;                        // เอกสารยอด 0 ข้าม
+    if (!amt && !vat && !tot){ skipped.add((c[I.ref]||'').trim()); return; }   // เอกสารยอด 0 ข้าม
     const du = (c[I.due]||'').match(reDate), emp = (c[I.emp]||'').trim();
     res.docs.push([`${dm[3]}-${dm[2]}-${dm[1]}`, (c[I.ref]||'').trim(), cCode, cName, emp, empDB[emp] || EMP_NAMES[emp] || emp,
                    amt, vat, tot, du ? `${du[3]}-${du[2]}-${du[1]}` : '', '']);
   });
+  res.items = res.items.filter(x=>!skipped.has(x[1]) && (x[5] || x[8]));
   return res;
 }
 function parsePREFLI(text, head){
@@ -1190,7 +1332,7 @@ function showConfirm(){
       <tr><td>ข้อมูลเดิมในช่วงนี้ (จะถูกแทนที่)</td><td class="n">${old.length.toLocaleString()}</td><td class="n">${fmt0(oldSum)}</td></tr>
       <tr><td><b>ข้อมูลใหม่จากไฟล์</b></td><td class="n"><b>${P.docs.length.toLocaleString()}</b></td><td class="n"><b>${fmt0(newSum)}</b></td></tr>
     </table>
-    <div class="info">${P.cancelled?`ไม่นับใบที่ยกเลิก ${P.cancelled} ใบ · `:''}มีใบลด/เพิ่มหนี้ ${P.docs.filter(d=>!isSale(d[1])).length} ใบ · ข้อมูลนอกช่วงวันที่นี้จะไม่ถูกแตะต้อง</div>
+    <div class="info">${P.cancelled?`ไม่นับใบที่ยกเลิก ${P.cancelled} ใบ · `:''}มีใบลด/เพิ่มหนี้ ${P.docs.filter(d=>!isSale(d[1])).length} ใบ · ${P.items&&P.items.length?`รายการสินค้า ${P.items.length.toLocaleString()} บรรทัด`:'ไม่มีรายการสินค้าในไฟล์นี้'} · ข้อมูลนอกช่วงวันที่นี้จะไม่ถูกแตะต้อง</div>
     ${warn}
     <div class="act"><button class="btn line" onclick="closeModal()">ยกเลิก</button><button class="btn green" id="btnConfirm" onclick="doUpload()">ยืนยันอัปเดต</button></div>`;
   $('modalBg').classList.remove('hidden');
@@ -1227,10 +1369,21 @@ async function doUpload(){
       const x = await rpc('sr_upload', {p_pin:PIN, p_from:P.from, p_to:P.to, p_replace: i===0, p_docs:P.docs.slice(i,i+CH), p_company:P.company||'', p_file:P.fileName||''});
       r.removed += x.removed; r.added += x.added; r.total = x.total;
     }
+    let itemsAdded = null;
+    if (P.items && P.items.length){
+      const CI = 3000; itemsAdded = 0;
+      for (let i=0; i<P.items.length; i+=CI){
+        $('btnConfirm').textContent = `⏳ บันทึกรายการสินค้า ${Math.min(i+CI,P.items.length).toLocaleString()} / ${P.items.length.toLocaleString()}`;
+        const x = await rpc('sr_upload_items', {p_pin:PIN, p_from:P.from, p_to:P.to, p_replace: i===0, p_items:P.items.slice(i,i+CI)});
+        itemsAdded += x.added;
+      }
+    }
+    r.itemsAdded = itemsAdded;
     closeModal();
     $('loading').classList.remove('hidden');
     applyData(await api({action:'data', pin:PIN}));
-    alert(`✔ อัปเดตเรียบร้อย\nลบข้อมูลเดิม ${r.removed.toLocaleString()} บิล · เพิ่มใหม่ ${r.added.toLocaleString()} บิล\nรวมในฐานข้อมูล ${r.total.toLocaleString()} บิล`);
+    loadItems();
+    alert(`✔ อัปเดตเรียบร้อย\nลบข้อมูลเดิม ${r.removed.toLocaleString()} บิล · เพิ่มใหม่ ${r.added.toLocaleString()} บิล\nรวมในฐานข้อมูล ${r.total.toLocaleString()} บิล` + (r.itemsAdded!==null ? `\nรายการสินค้า ${r.itemsAdded.toLocaleString()} บรรทัด` : '\n(ไฟล์นี้ไม่มีรายการสินค้า — ข้อมูลสินค้าเดิมไม่ถูกแตะ)'));
   }catch(err){
     alert('อัปเดตไม่สำเร็จ: ' + err.message);
     $('btnConfirm').disabled = false; $('btnConfirm').textContent = 'ยืนยันอัปเดต';
@@ -1287,6 +1440,7 @@ function yearlyData(CD){
 function execRange(){
   if (VIEW && !VIEW.error && VIEW.kind==='sum') return {from:VIEW.R.from, to:VIEW.R.to};
   if (VIEW && (VIEW.kind==='cmp' || VIEW.kind==='dash')) return {from:VIEW.from, to:VIEW.to};
+  if (VIEW && !VIEW.error && VIEW.kind==='prod') return {from:VIEW.R.from, to:VIEW.R.to};
   return {from:DATA.maxD.slice(0,7)+'-01', to:DATA.maxD};
 }
 function buildExec(){
@@ -1364,7 +1518,7 @@ function renderExec(){
         <div class="ex-card"><h5>ยอดขายรายปี <span><i style="display:inline-block;width:10px;height:7px;background:#2a78d6;border-radius:2px"></i> ทั้งปี &nbsp; <i style="display:inline-block;width:12px;border-top:2px dashed #8a95a5;vertical-align:middle"></i> ม.ค.–${cut.slice(0,5)}</span></h5><div id="exY"></div></div>
         ${SC ? custInfoCard(PF) : `<div class="ex-card"><h5>ลูกค้ายอดสูงสุด 10 อันดับ <span>งวดนี้ · % ของยอดขาย</span></h5>${hbars(E.custs, E.net, 10)}</div>`}
       </div>
-      ${SC ? `<div class="ex-row" style="grid-template-columns:1fr">${lastBillsCard(PF,'บิลในงวดนี้')}</div>` : `<div class="ex-row r3">
+      ${SC ? `<div class="ex-row r2">${prodCard(PF)}${lastBillsCard(PF,'บิลในงวดนี้',true)}</div>` : `<div class="ex-row r3">
         <div class="ex-card"><h5>ลูกค้ายอดเพิ่มขึ้นมากที่สุด <span>เทียบช่วงเดียวกันปีก่อน</span></h5>${E.hasPrev?mv(E.ups,true):'<div class="muted">ไม่มีข้อมูลปีก่อน</div>'}</div>
         <div class="ex-card"><h5>ลูกค้ายอดลดลงมากที่สุด <span>เทียบช่วงเดียวกันปีก่อน</span></h5>${E.hasPrev?mv(E.downs,false):'<div class="muted">ไม่มีข้อมูลปีก่อน</div>'}</div>
         <div class="ex-card"><h5>ยอดขายตามพนักงานขาย <span>งวดนี้</span></h5>${hbars(E.emps, E.net, 6)}</div>
@@ -1398,7 +1552,7 @@ function custProfile(code, cf, ct, pf, pt){
   return {code, name: mine.length ? mine[mine.length-1].name : code, empn: lastSale ? lastSale.empn : '-',
           credit: lastSale && lastSale.due ? Math.max(0, daysBetween(lastSale.d, lastSale.due)-1) : 0,
           firstD: mine.length ? mine[0].d : '', lastD: lastSale ? lastSale.d : '',
-          cur: span(cf,ct), prev: pf ? span(pf,pt) : null};
+          cf, ct, cur: span(cf,ct), prev: pf ? span(pf,pt) : null};
 }
 const pctTxtB = (c,p) => p ? `${c>=p?'<b class="up">เพิ่มขึ้น':'<b class="down">ลดลง'} ${Math.abs((c-p)/Math.abs(p)*100).toFixed(1)}%</b>` : '';
 function singleInsights(P, curLab, prevLab, monthsTotal){
@@ -1422,10 +1576,11 @@ function custInfoCard(P){
     ${row('สัดส่วนยอดขายบริษัท', c.share.toFixed(1)+'%'+(p?` <span class="muted">(ก่อนหน้า ${p.share.toFixed(1)}%)</span>`:''))}
   </div></div>`;
 }
-function lastBillsCard(P, title){
-  const ds = P.cur.docs.slice(-12).reverse();
+function lastBillsCard(P, title, compact){
+  const ds = P.cur.docs.slice(compact?-10:-12).reverse();
   if (!ds.length) return `<div class="ex-card"><h5>${title}</h5><div class="muted">ไม่มีบิลในช่วงนี้</div></div>`;
   const half = Math.ceil(ds.length/2), tbl = list => `<table class="ct"><thead><tr><th style="text-align:left">วันที่</th><th style="text-align:left">เลขที่</th><th>ยอดก่อน VAT</th></tr></thead><tbody>${list.map(d=>`<tr><td>${isoToBE(d.d)}</td><td>${esc(d.no)}${d.sale?'':' <span class="chip down">ลด/เพิ่มหนี้</span>'}</td><td class="vv">${fmt(d.amt)}</td></tr>`).join('')}</tbody></table>`;
+  if (compact) return `<div class="ex-card"><h5>${title} <span>ล่าสุด ${ds.length} รายการ</span></h5>${tbl(ds)}</div>`;
   return `<div class="ex-card"><h5>${title} <span>ล่าสุด ${ds.length} รายการ</span></h5><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">${tbl(ds.slice(0,half))}${tbl(ds.slice(half))}</div></div>`;
 }
 // ตารางยอดรายเดือน (ม.ค.–ธ.ค.) ของแต่ละปีที่เลือก
@@ -1537,7 +1692,7 @@ function renderExecCmp(){
         <div class="ex-card"><h5>ประเด็นสำคัญ</h5><ul class="ex-ins">${ins.map(x=>`<li>${x}</li>`).join('')}</ul></div>
       </div>
       ${SC ? `<div class="ex-row r2">${C.unit==='year' ? monthTableCard(SC, B.map(b=>+b.key), $('yMode').value==='ytd') : `<div class="ex-card"><h5>ยอดแต่ละเดือน</h5>${cmpTable(B.map((b,i)=>({name:b.full,last:tot[i],prev:i?tot[i-1]:0,noPrev:!i})).reverse(), 24).replace(/<th>[^<]*<\/th><th>[^<]*<\/th><th>เปลี่ยนแปลง/, '<th>เดือนก่อน</th><th>เดือนนี้</th><th>เปลี่ยนแปลง')}</div>`}${custInfoCard(PF)}</div>
-      <div class="ex-row" style="grid-template-columns:1fr">${lastBillsCard(PF, 'บิลใน'+B[L].full)}</div>` : `
+      <div class="ex-row r2">${prodCard(PF)}${lastBillsCard(PF, 'บิลใน'+B[L].full, true)}</div>` : `
       <div class="ex-row r2">
         <div class="ex-card"><h5>ลูกค้า Top 10 <span>${hasP?B[L].short+' เทียบ '+B[P].short:B[L].short}</span></h5>${cmpTable(topL,10)}</div>
         <div class="ex-card"><h5>ยอดตามพนักงานขาย <span>${hasP?B[L].short+' เทียบ '+B[P].short:B[L].short}</span></h5>${cmpTable(em,8)}</div>
