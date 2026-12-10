@@ -1973,11 +1973,13 @@ function paginateForPrint(){
       ci += c.colSpan||1; });
     return h + '</tr>';
   };
-  let used0 = sec.getBoundingClientRect().top - rr.top;
+  // พื้นที่หัวรายงาน + KPI (ไม่นับแถบ "เรียงตาม" และขอบกระดาษบนจอ ซึ่งไม่ถูกพิมพ์)
+  const head0 = () => $('kpis').getBoundingClientRect().bottom - rep.querySelector('.rhead').getBoundingClientRect().top + 8;
+  let used0 = head0();
   if ($('pExec').value==='top'){                                     // Dashboard อยู่ด้านบน: เหลือที่ในหน้าที่ Dashboard จบ
     const full = ((port?297:210) - 24)*mmPx, e = $('execPaper').getBoundingClientRect().height + 6*mmPx;
     used0 += e % full;
-    if (pageH - used0 < 120) used0 = sec.getBoundingClientRect().top - rr.top;   // ที่เหลือน้อยมาก → ตารางจะขึ้นหน้าใหม่อยู่แล้ว
+    if (pageH - used0 < 120) used0 = head0();   // ที่เหลือน้อยมาก → ตารางจะขึ้นหน้าใหม่อยู่แล้ว
   }
   const wrap = document.createElement('div'); wrap.className = 'ppw'; wrap.style.display = 'block';
   sec.before(wrap);
